@@ -37,7 +37,7 @@ dt{font-weight:700}dd{margin:0;color:#c3ccd3}
 #scope::after{content:'';position:absolute;left:50%;top:50%;width:9px;height:9px;margin:-4.5px;border-radius:50%;background:#ff3b28;box-shadow:0 0 8px #ff3b28}#scope.wait::after{background:none;box-shadow:inset 0 0 0 1.5px #000a}#cross.wait i{opacity:.35}#dot.wait{background:#fff8}
 #dot{width:5px;height:5px;margin:-2.5px;border-radius:50%;background:#ff5a3c;opacity:0}
 #hit{width:30px;height:30px;margin:-15px;opacity:0;color:#fff}#hit.head{color:var(--sun)}#hit.down{color:#ff6b52}
-#hit svg{display:block}
+#hit svg{display:block}#pellets{position:absolute;left:50%;top:50%;opacity:0}#pellets i{position:absolute;width:7px;height:7px;margin:-3.5px;border-radius:50%;background:#ff3b30;box-shadow:0 0 0 1px #3a0a08b0}#pellets i.head{background:var(--sun)}#pellets.down i{width:9px;height:9px;margin:-4.5px}
 #gun{position:absolute;right:32px;bottom:28px;text-align:right}
 #ammo{font-size:58px;font-weight:800;line-height:1;font-variant-numeric:tabular-nums}#ammo.low{color:#ff8a73}
 #gun small{font-size:17px;opacity:.85}
@@ -128,7 +128,7 @@ body:not([data-mode=range]):not(.editing) [data-b=challenge]{display:none}
 <canvas id="view"></canvas>
 <div id="hud"><div id="smoked"></div><div id="gas"></div><div id="flashbang"></div><div id="scope" hidden></div><div id="hurt"></div><svg id="broke" viewBox="0 0 160 90" preserveAspectRatio="xMidYMid slice"><path d="M0 14 22 20 34 8 41 0M22 20 27 38 0 46M27 38 40 45M160 10 139 17 128 6 124 0M139 17 134 34 160 44M134 34 121 41M0 78 19 70 31 81 36 90M19 70 25 56 0 60M160 80 142 71 130 83 126 90M142 71 137 57 160 62M70 0 76 12 88 9 94 0M66 90 74 79 87 82 93 90"/></svg><div id="from"></div>
   <div id="cross"><i></i><i></i><i></i><i></i></div><div id="dot"></div>
-  <div id="hit"><svg viewBox="0 0 30 30" stroke="currentColor" stroke-width="3"><path d="M3 3l7 7M27 3l-7 7M3 27l7-7M27 27l-7-7"/></svg></div>
+  <div id="pellets"></div><div id="hit"><svg viewBox="0 0 30 30" stroke="currentColor" stroke-width="3"><path d="M3 3l7 7M27 3l-7 7M3 27l7-7M27 27l-7-7"/></svg></div>
   <div id="numbers"></div>
   <div id="score"><div><span>나</span><b id="mine">0</b><span>:</span><b id="theirs">0</b><span>상대</span></div><strong id="round"></strong><br><small id="ping"></small></div><div id="capture" hidden><span id="cap-text"></span><div><i id="cap-me"></i><i id="cap-foe"></i></div></div><div id="hidden"></div><div id="spotted" hidden>들켰어요! 상대에게 위치가 보여요</div><div id="outside" hidden>구역 밖이에요! 중앙으로 돌아가세요</div>
   <div id="banner" hidden><strong id="banner-top"></strong><span id="banner-sub"></span><div id="sum" hidden></div></div><div id="challenge" hidden></div>

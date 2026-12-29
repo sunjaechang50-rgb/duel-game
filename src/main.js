@@ -477,7 +477,7 @@ function onMessage(m) {
   }
   if (m.t === 's') {
     const before = remote.deaths;
-    if (receiveState(remote, m, clock()) && remote.deaths > before) { sfx.down(); toast('상대를 쓰러뜨렸어요!'); hitTimer = 0.28; $('hit').className = 'down'; }
+    if (receiveState(remote, m, clock()) && remote.deaths > before) { sfx.down(); toast('상대를 쓰러뜨렸어요!'); if (sim - peppered.at < 0.8) { peppered.time = 0.4; $('pellets').className = 'down'; } else { hitTimer = 0.28; $('hit').className = 'down'; } }
   } else if (m.t === 'f' && m.w === 'fist') { remote.punch = (remote.punch || 0) + 1; heard(remote, 16, () => sfx.whoosh());
   } else if (m.t === 'f' && isWeapon(m.w) && Array.isArray(m.d) && m.d.length <= 12 && m.d.every(vec)) {   // 상대가 쐈다. 여기서는 보여 주기만 한다.
     const h = remote.y + remote.h - 0.55, s = Math.sin(remote.yaw), c = Math.cos(remote.yaw), w = WEAPONS[m.w];
@@ -780,14 +780,14 @@ function fire() {
   const w = gun.w, aiming = aim > 0.6, spread = spreadOf(gun, player, aiming, inj.arm > 0 ? 1 : 0), origin = eye();
   stats.shots++; rs.shots++; sfx.shot(w.id); sinceShot = 0; shotCue.t = 0; shotCue.gun = gun;
   const shot = { hit: false, head: false };
-  const dirs = Array.from({ length: w.pellets }, () => scatter(player.yaw, player.pitch, spread));
+  const dirs = Array.from({ length: w.pellets }, () => scatter(player.yaw, player.pitch, spread)), dots = w.pellets > 1 ? dirs.map(onScreen) : [];
   reveal();
   if (w.flies || bulletMode() === 'projectile') {
-    for (const d of dirs) bullets.push({ w, p: [...origin], v: d.map((v) => v * w.speed), dist: 0, mine: true, shot });
+    dirs.forEach((d, i) => bullets.push({ w, p: [...origin], v: d.map((v) => v * w.speed), dist: 0, mine: true, shot, dot: dots[i] }));
     if (mode === 'duel') tell({ t: 'f', w: w.id, p: 1, d: dirs.map(round) });
   } else {
     const rs = dirs.map((d) => trace(origin, d, foes(), world.solids));
-    for (const r of rs) { view.tracer(r.point); land(w, r, shot); }
+    rs.forEach((r, i) => { view.tracer(r.point); land(w, r, shot, dots[i]); });
     if (mode === 'duel') tell({ t: 'f', w: w.id, d: rs.map((r) => round(r.point)) });
   }
   gun.bloom = Math.min(w.bloomMax, gun.bloom + w.bloom);
@@ -809,18 +809,18 @@ function strike() {
   else if (r.wall) { sfx.punch(); jab.hit = 0.5; view.slam(r.point, 0xd9c9a8); view.burst(r.point, r.normal, 0xd9c9a8, 3); }
 }
 // 총알 하나가 닿았다. 산탄처럼 여러 발이 한꺼번에 맞으면 틱 끝에서 합쳐서 처리한다.
-function land(w, r, shot) {
+function land(w, r, shot, dot) {
   if (r.barrier) { view.burst(r.point, r.normal, 0xc9efff, 3); wallHits.set(r.barrier, (wallHits.get(r.barrier) || 0) + damageAt(w, 'torso', r.dist)); return; }
   if (r.wall) { view.mark(r.point, r.normal); view.burst(r.point, r.normal, 0xffe0a0, w.pellets > 1 ? 2 : 4); }
   if (!r.target) return;
   const head = r.part === 'head';
   if (!shot.hit) { shot.hit = true; stats.hits++; rs.hits++; }
   if (head && !shot.head) { shot.head = true; stats.heads++; rs.heads++; }
-  const h = landed.get(r.target) || { dmg: 0, by: { head: 0, torso: 0, arm: 0, leg: 0 }, point: r.point, dir: r.dir }, d = damageAt(w, r.part, r.dist);
-  h.dmg += d; h.by[r.part] += d; landed.set(r.target, h);
+  const h = landed.get(r.target) || { dmg: 0, by: { head: 0, torso: 0, arm: 0, leg: 0 }, point: r.point, dir: r.dir, shot, dots: [] }, d = damageAt(w, r.part, r.dist);
+  h.dmg += d; h.by[r.part] += d; if (dot) h.dots.push([...dot, head]); landed.set(r.target, h);
 }
 // part: 가장 크게 다친 부위. parts: 부상을 입힐 만큼 맞은 부위(팔 1, 다리 2)
-function wound(target, dmg, part, point, dir = [0, 0, 0], parts = 0) {
+function wound(target, dmg, part, point, dir = [0, 0, 0], parts = 0, hit = null) {
   const head = part === 'head';
   if (target === remote && remote.protect > 0) return;
   // 대결에서는 맞은 쪽 컴퓨터가 체력을 계산하고, 여기서는 표시만 한다.
@@ -832,9 +832,21 @@ function wound(target, dmg, part, point, dir = [0, 0, 0], parts = 0) {
   view.burst(point, dir.map((v) => -v * 0.5), result.toShield ? 0x5fd0ff : head ? 0xffc23d : 0xffffff, 6);
   const { down } = result;
   if (down) { stats.downs++; if (challenge.left > 0) challenge.downs++; sfx.down(); } else if (result.broke && target !== remote) sfx.shieldBreak(); else if (head) sfx.head(); else if (result.toShield) sfx.shieldHit(); else sfx.hit();
-  marker(down, head); number(Math.round(dmg), head, point, result.toShield > 0, { arm: '팔', leg: '다리' }[part]);
+  if (hit?.dots.length) pellets(hit, down); else marker(down, head);
+  number(Math.round(dmg), head, point, result.toShield > 0, { arm: '팔', leg: '다리' }[part]);
 }
 function marker(down, head) { hitTimer = down ? 0.28 : 0.13; $('hit').className = down ? 'down' : head ? 'head' : ''; }
+// 산탄총은 X 대신, 맞은 알갱이를 조준점 주위의 실제로 퍼진 자리에 점으로 보여 준다. 머리에 맞은 알갱이는 노란색
+const peppered = { shot: null, time: 0, at: -9 };
+function onScreen(d) {                                            // 쏜 순간 화면 가운데에서 떨어진 거리(px)
+  const sy = Math.sin(player.yaw), cy = Math.cos(player.yaw), sp = Math.sin(player.pitch), cp = Math.cos(player.pitch), k = innerHeight / 2 / Math.tan((view.camera.fov * Math.PI) / 360);
+  const f = -d[0] * sy * cp + d[1] * sp - d[2] * cy * cp; return [((d[0] * cy - d[2] * sy) / f) * k, (-(d[0] * sy * sp + d[1] * cp + d[2] * cy * sp) / f) * k];
+}
+function pellets(hit, down) {
+  if (peppered.shot !== hit.shot) { $('pellets').replaceChildren(); $('pellets').className = ''; peppered.shot = hit.shot; }
+  for (const [x, y, head] of hit.dots) { const e = document.createElement('i'); e.style.left = `${x}px`; e.style.top = `${y}px`; if (head) e.className = 'head'; $('pellets').append(e); }
+  if (down) $('pellets').className = 'down'; peppered.time = 0.4; peppered.at = sim;
+}
 const nums = $('numbers');
 function number(dmg, head, point, shield, label = '') {
   const v = view.camera.position.clone().fromArray(point).project(view.camera);
@@ -915,12 +927,12 @@ function tick(dt) {
   if (ev === 'empty') { emptyLock = true; freshShot = 0; sfx.empty(); reload(); }
   bullets = bullets.filter((b) => {
     const r = stepBullet(b, b.mine ? foes() : [], world.solids, dt);
-    if (r && b.mine) land(b.w, r, b.shot); else if (r?.wall) view.burst(r.point, r.normal, 0xffe0a0, 2);
+    if (r && b.mine) land(b.w, r, b.shot, b.dot); else if (r?.wall) view.burst(r.point, r.normal, 0xffe0a0, 2);
     return !r;
   });
   for (const [t, h] of landed) {
     const main = Object.keys(h.by).reduce((a, b) => (h.by[b] > h.by[a] ? b : a)); rs.parts[main]++;
-    wound(t, Math.round(h.dmg), main, h.point, h.dir, (h.by.arm > h.dmg * 0.35 ? PART.arm : 0) | (h.by.leg > h.dmg * 0.35 ? PART.leg : 0));
+    wound(t, Math.round(h.dmg), main, h.point, h.dir, (h.by.arm > h.dmg * 0.35 ? PART.arm : 0) | (h.by.leg > h.dmg * 0.35 ? PART.leg : 0), h);
   }
   landed.clear();
   stepThrowables(dt, alive);
@@ -1083,6 +1095,7 @@ function hud(dt) {
   text('downs', String(stats.downs));
   text('acc', stats.shots ? `${Math.round((stats.hits / stats.shots) * 100)}%` : '-');
   text('heads', String(stats.heads));
+  peppered.time = Math.max(0, peppered.time - dt); $('pellets').style.opacity = Math.min(1, peppered.time / 0.15);
   hitTimer = Math.max(0, hitTimer - dt);
   $('hit').style.opacity = hitTimer > 0 ? 1 : 0;
   const gap = 4 + spreadOf(gun, player, aim > 0.6, inj.arm > 0 ? 1 : 0) * innerHeight * 0.55;

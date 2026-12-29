@@ -169,7 +169,10 @@ export function createView(canvas) {
   for (let i = 0; i < SKILLS.wall.n; i++) { const m = new THREE.Mesh(new THREE.BoxGeometry(SKILLS.wall.w * 0.96, SKILLS.wall.h, SKILLS.wall.d), ghostMat), l = new THREE.LineSegments(new THREE.EdgesGeometry(m.geometry), new THREE.LineBasicMaterial({ color: 0xd6f4ff })); m.add(l); ghost.add(m); }
   function showGhost(list, ok = true) { ghost.visible = !!list; if (!list) return; ghostMat.color.setHex(ok ? 0x8fdcff : 0xff7a5c); ghost.children.forEach((m, i) => { const b = list[i]; m.visible = !!b; if (b) { m.position.set(b.x, b.y + SKILLS.wall.h / 2, b.z); m.rotation.y = b.yaw; } }); }
   const arcDots = Array.from({ length: 36 }, (_, i) => { const m = new THREE.Mesh(new THREE.SphereGeometry(0.035, 8, 6), new THREE.MeshBasicMaterial({ color: 0xffd23f, transparent: true, opacity: 0.9 - i * 0.012 })); m.visible = false; scene.add(m); return m; });
-  function showArc(points) { arcDots.forEach((m, i) => { const p = points && points[i]; m.visible = !!p; if (p) { m.position.fromArray(p); m.scale.setScalar(Math.max(0.5, m.position.distanceTo(camera.position) * 0.26) * (i === points.length - 1 ? 2.2 : 1)); } }); }
+  const nearDots = arcDots.slice(0, 18).map((d) => { const m = new THREE.Mesh(d.geometry, new THREE.MeshBasicMaterial({ color: 0x9fe6ff, transparent: true, opacity: 0.7 })); m.visible = false; scene.add(m); return m; });
+  // 노란 점은 멀리 던지기, 하늘색 점은 가까이 던지기
+  function showArc(points, near) { dots(arcDots, points); dots(nearDots, near); }
+  function dots(list, points) { list.forEach((m, i) => { const p = points && points[i]; m.visible = !!p; if (p) { m.position.fromArray(p); m.scale.setScalar(Math.max(0.5, m.position.distanceTo(camera.position) * 0.26) * (i === points.length - 1 ? 2.2 : 1)); } }); }
   function setWire(i, from, to) {
     const m = wires[i]; m.visible = !!(from && to); if (!m.visible) return;
     const a = new THREE.Vector3().fromArray(from), b = new THREE.Vector3().fromArray(to); m.scale.z = a.distanceTo(b); m.position.copy(a).lerp(b, 0.5); m.lookAt(b);
@@ -218,7 +221,17 @@ export function createView(canvas) {
     for (const [k, v] of map) if (!list.includes(k)) { v.removeFromParent(); v.traverse((o) => { if (o.material && !o.isSprite) { o.geometry.dispose(); o.material.dispose(); } else o.material?.dispose(); }); map.delete(k); }
     for (const k of list) { let v = map.get(k); if (!v) { v = make(k); scene.add(v); map.set(k, v); } update(v, k); }
   }
+  // 음파: 퍼져 나가는 둥근 막
+  const wave = new THREE.Mesh(new THREE.SphereGeometry(1, 40, 24), new THREE.ShaderMaterial({ transparent: true, side: THREE.DoubleSide, depthWrite: false, blending: THREE.AdditiveBlending, uniforms: { k: { value: 0 } },
+    vertexShader: 'varying vec3 n,e; void main(){ n=normalize(normalMatrix*normal); vec4 q=modelViewMatrix*vec4(position,1.); e=normalize(-q.xyz); gl_Position=projectionMatrix*q; }',
+    fragmentShader: 'varying vec3 n,e; uniform float k; void main(){ float r=pow(1.-abs(dot(normalize(n),normalize(e))),2.); gl_FragColor=vec4(vec3(.25,1.,.8),(r*.7+.07)*(1.-k)); }' }));
+  wave.visible = false; scene.add(wave); let waveAt = 1, waveSize = 1;
+  function ripple(p, size) { wave.position.fromArray(p); waveAt = 0; waveSize = size; wave.visible = true; }
+  const dangerGeo = new THREE.RingGeometry(0.93, 1, 48).rotateX(-Math.PI / 2), dangers = Array.from({ length: 4 }, () => { const m = new THREE.Mesh(dangerGeo, new THREE.MeshBasicMaterial({ color: 0xff4a2e, transparent: true, depthWrite: false })); m.visible = false; scene.add(m); return m; });
   function showThrown(grenades, zones, time) {
+    // 세열수류탄: 떨어진 자리에 줄어드는 붉은 원이 깜빡인다
+    const live = grenades.filter((g) => g.kind === 'frag');
+    dangers.forEach((m, i) => { const g = live[i]; m.visible = !!g && g.age > 0.25; if (!m.visible) return; const k = Math.min(1, g.age / THROWS.frag.fuse); m.position.set(g.p[0], g.p[1] - 0.06, g.p[2]); m.scale.setScalar(0.5 + (1 - k) * 2.2); m.material.opacity = 0.55 + 0.45 * Math.sin(time * (14 + k * 26)); });
     reconcile(thrown, grenades, (g) => new THREE.Mesh(new THREE.CapsuleGeometry(0.07, 0.08, 4, 10), new THREE.MeshStandardMaterial({ color: THROW_COLOR[g.kind], roughness: 0.6 })),
       (m, g) => { m.position.fromArray(g.p); m.rotation.set(g.age * 9, 0, g.age * 6); });
     reconcile(clouds, zones, createCloud, (c, z) => c.userData.update(zoneScale(z), time));
@@ -262,6 +275,7 @@ export function createView(canvas) {
     for (const f of guards) if (f.life > 0) { f.life = Math.max(0, f.life - dt * f.rate); const q = f.on, tall = (q.h ?? 1.8) / 1.8; f.m.visible = f.life > 0; f.u.life.value = f.life; f.m.position.set(q.x, q.y + 0.92 * tall, q.z); const k = 1 + f.u.broke.value * (1 - f.life) * 0.5; f.m.scale.set(0.62 * k, 1.08 * tall * k, 0.62 * k); }
     for (const s of shards) if (s.life > 0) { s.life -= dt; s.v.y -= 11 * dt; s.m.position.addScaledVector(s.v, dt); s.m.rotation.x += s.w.x * dt; s.m.rotation.y += s.w.y * dt; s.m.rotation.z += s.w.z * dt; s.m.material.opacity = Math.min(1, s.life * 2.6); s.m.visible = s.life > 0; }
     for (const s of slams) if (s.life > 0) { s.life -= dt * 5.5; const k = Math.max(0, s.life); s.m.scale.setScalar(0.07 + (1 - k) * 0.24); s.m.material.opacity = k * 0.7; s.m.visible = k > 0; }
+    if (waveAt < 1) { waveAt += dt * 2.2; const k = Math.min(1, waveAt); wave.scale.setScalar(waveSize * (1 - (1 - k) ** 2) + 0.01); wave.material.uniforms.k.value = k; wave.visible = k < 1; }
     if (boomLife > 0) { boomLife -= dt; const k = Math.max(0, boomLife / 0.22); boom.scale.setScalar(boomSize * (1.1 - k)); boom.material.opacity = k * 0.8; boom.visible = k > 0; }
     for (const s of sparks) if (s.life > 0) {
       s.life -= dt; s.v.y -= 14 * dt; s.m.position.addScaledVector(s.v, dt);
@@ -282,7 +296,7 @@ export function createView(canvas) {
 
   return {
     scene, camera, gun, flash, showClimb, setGun, showGhost, showArc, setWire, setZone, setPoint, showBarriers,
-    handPoint: () => new THREE.Vector3(-0.22, -0.25, -0.5).applyEuler(camera.rotation).add(camera.position).toArray(), showBullets, showThrown, explode, loadLevel, burst, guard, slam, mark, tracer, stepFx,
+    handPoint: () => new THREE.Vector3(-0.22, -0.25, -0.5).applyEuler(camera.rotation).add(camera.position).toArray(), showBullets, showThrown, ripple, explode, loadLevel, burst, guard, slam, mark, tracer, stepFx,
     setQuality(ratio, high, shadow) {
       post = high; renderer.setPixelRatio(ratio);
       if (sun.shadow.mapSize.x !== shadow) { sun.shadow.mapSize.set(shadow, shadow); sun.shadow.map?.dispose(); sun.shadow.map = null; }
@@ -361,14 +375,21 @@ function createSign({ text, x, y, z, size }) {
 }
 
 // 상대 플레이어의 모습
+// 몸 전체를 잠깐 다른 재질로 바꿔 그린다. cloak 거의 투명, seen 벽 너머로도 보이는 주황색, null 원래대로
+const GHOST = { cloak: new THREE.MeshStandardMaterial({ color: 0xbfc9e8, transparent: true, opacity: 0.13, roughness: 0.2, depthWrite: false }),
+  seen: new THREE.MeshBasicMaterial({ color: 0xff7a2a, transparent: true, opacity: 0.8, depthTest: false, depthWrite: false, fog: false }) };
+export function veil(g, kind) {
+  if (!kind && !g.userData.veil) return; g.userData.veil = kind;
+  g.traverse((o) => { if (!o.isMesh || o.userData.bare) return; const u = o.userData; if (kind) { if (!u.worn) { u.worn = o.material; u.cast = o.castShadow; } o.material = GHOST[kind]; o.castShadow = false; o.renderOrder = kind === 'seen' ? 5 : 0; } else if (u.worn) { o.material = u.worn; o.castShadow = u.cast; o.renderOrder = 0; u.worn = null; } });
+}
 export function createAvatar(scene) {
   const body = createBody(createGunModel, null, applyReload), g = body.g; g.visible = false; scene.add(g);
   const warn = new THREE.Mesh(new THREE.RingGeometry(0.5, 0.72, 28).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: new THREE.Color(0xffa040).multiplyScalar(1.6), transparent: true, opacity: 0.9 })); warn.position.y = 0.05; g.add(warn);
-  const heal = new THREE.Mesh(new THREE.TorusGeometry(0.46, 0.03, 8, 28).rotateX(Math.PI / 2), new THREE.MeshBasicMaterial({ color: 0x3fc4ff })); g.add(heal); let healing = 0;
+  const heal = new THREE.Mesh(new THREE.TorusGeometry(0.46, 0.03, 8, 28).rotateX(Math.PI / 2), new THREE.MeshBasicMaterial({ color: 0x3fc4ff })); g.add(heal); let healing = 0; warn.userData.bare = heal.userData.bare = true;
   return { g, update(r, dt) {
     g.visible = r.ready; body.update(r, dt);
-    const lit = r.hp > 0 && (r.wind || r.go); warn.visible = lit && r.hero === 'rush'; warn.scale.setScalar(r.wind ? 1.5 : 1);
-    heal.visible = !!r.using && r.hp > 0; healing = (healing + dt * 1.4) % 1; heal.position.y = 0.2 + healing * 1.3; if (r.using) heal.material.color.setHex(r.using === 'cell' ? 0x3fc4ff : 0x6ed088);
+    const lit = r.hp > 0 && (r.wind || r.go) && r.hero !== 'shade'; warn.visible = lit && r.hero === 'rush'; warn.scale.setScalar(r.wind ? 1.5 : 1);
+    heal.visible = !!r.using && r.hp > 0; healing = (healing + dt * 1.4) % 1; heal.position.y = 0.2 + healing * 1.3; veil(g, r.hp <= 0 ? null : r.spotted > 0 ? 'seen' : r.cloaked && r.flash <= 0 ? 'cloak' : null); if (r.using) heal.material.color.setHex(r.using === 'cell' ? 0x3fc4ff : 0x6ed088);
     body.mat.emissive.setHex(r.flash > 0 ? 0x884433 : lit ? 0x99501a : r.protect > 0 ? 0x123a50 : 0);
   } };
 }
@@ -404,6 +425,6 @@ export function createDummy(scene, armed) {
   const body = createBody(createGunModel, armed ? 'armed' : 'plain'); scene.add(body.g);
   return { g: body.g, update(t, dt) {
     body.update({ ...t, pitch: 0, h: 1.8, w: armed ? 'ar' : null, yaw: t.yaw || 0 }, dt);
-    body.mat.emissive.setHex(t.flash > 0 ? 0x884433 : 0);
+    body.mat.emissive.setHex(t.flash > 0 ? 0x884433 : 0); veil(body.g, t.hp > 0 && t.spotted > 0 ? 'seen' : null);
   } };
 }

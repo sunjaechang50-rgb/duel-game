@@ -62,6 +62,19 @@ export function punch(origin, yaw, pitch, reach, targets, solids) {
 export const shoot = (origin, yaw, pitch, spread, targets, solids, rand) =>
   trace(origin, scatter(yaw, pitch, spread, rand), targets, solids);
 
+// 닻의 갈고리. 조준선에서 width 안에 있고 벽에 가리지 않은 상대를 잡는다. { target, point }
+export function castHook(o, yaw, pitch, targets, solids, k) {
+  const d = lookDir(yaw, pitch), wall = rayShot(o, d, solids), max = Math.min(k.range, wall ? wall.t : k.range); let best = null;
+  for (const q of targets) {
+    if (q.hp <= 0) continue;
+    const tall = q.h ?? 1.8, t = (q.x - o[0]) * d[0] + (q.y + tall * 0.6 - o[1]) * d[1] + (q.z - o[2]) * d[2]; if (t < 0 || t > k.range + 0.5 || (best && t > best.t)) continue;
+    const c = [q.x, Math.max(q.y + 0.2, Math.min(q.y + tall - 0.1, o[1] + d[1] * t)), q.z], off = Math.hypot(...c.map((v, i) => v - o[i] - d[i] * t)); if (off > k.width) continue;
+    const e = c.map((v, i) => v - o[i]), len = Math.hypot(...e) || 1, h = rayShot(o, e.map((v) => v / len), solids); if (h && h.t < len - 0.05) continue;
+    best = { target: q, point: c, t };
+  }
+  return best || { target: null, point: o.map((v, i) => v + d[i] * max) };
+}
+
 // 날아가는 총알. 이번 틱에 지나간 만큼만 살핀다. 끝났으면 결과, 아니면 null
 export const BULLET_DROP = 9.8;
 export function stepBullet(b, targets, solids, dt) {
@@ -76,7 +89,7 @@ export const createTargets = (spots) =>
     down: 0, flash: 0, time: id * 1.7, aim: 0, stun: 0 }));
 
 export function stepTarget(t, dt) {
-  t.flash = Math.max(0, t.flash - dt); t.stun = Math.max(0, t.stun - dt);
+  t.flash = Math.max(0, t.flash - dt); t.stun = Math.max(0, t.stun - dt); t.spotted = Math.max(0, (t.spotted || 0) - dt);
   if (t.hp <= 0) {
     t.down += dt;
     if (t.down < 1.8) return false;

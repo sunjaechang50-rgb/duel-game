@@ -47,9 +47,11 @@ function track(list, k, resolve = (v) => v) {
   return Array.isArray(A) ? A.map((v, n) => v + (B[n] - v) * e) : A + (B - A) * e;
 }
 // k: 장전 진행(0~1). spots: 총 모양이 알려 주는 원래 손 자리와 탄창 자리 { left, right, mag }. 장전 중이 아니면 null
-export function reloadPose(id, k, spots) {
+// rest: 전술 재장전의 끝에서 손과 총이 원래 자리로 돌아온 정도
+export function reloadPose(id, k, spots, rest = 0) {
   const m = MOVES[id]; if (!m || !(k > 0)) return null;
   const mag = track(m.mag, k) || none, at = (side) => (v) => (v === 'grip' ? spots[side] : v === 'mag' ? spots.mag.map((q, i) => q + mag[i]) : v);
-  return { p: track(m.p, k), r: track(m.r, k), mag, magTurn: track(m.magTurn, k) || 0, left: track(m.left, k, at('left')), right: track(m.right, k, at('right')) || spots.right,
-    bolt: track(m.bolt, k) || 0, lid: track(m.lid, k) || 0, drum: track(m.drum, k) || 0, belt: m.belt ? track(m.belt, k) : 1, shell: track(m.shell, k) || 0, cases: track(m.cases, k) || 0, loader: track(m.loader, k) || 0 };
+  const f = rest * rest * (3 - 2 * rest), back = (v, to) => (f && v ? v.map((q, i) => q + (to[i] - q) * f) : v);
+  return { p: back(track(m.p, k), none), r: back(track(m.r, k), none), mag, magTurn: track(m.magTurn, k) || 0, left: back(track(m.left, k, at('left')), spots.left), right: back(track(m.right, k, at('right')) || spots.right, spots.right),
+    bolt: (track(m.bolt, k) || 0) * (1 - f), lid: track(m.lid, k) || 0, drum: track(m.drum, k) || 0, belt: m.belt ? track(m.belt, k) : 1, shell: track(m.shell, k) || 0, cases: track(m.cases, k) || 0, loader: track(m.loader, k) || 0 };
 }

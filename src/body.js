@@ -1,6 +1,7 @@
 // 사람 모양 캐릭터. 뼈마다 덩어리 하나로 합쳐 그리고, 손과 발은 목표 지점에 닿도록 팔꿈치와 무릎을 계산해 굽힌다.
 import { PUNCH, punchPose } from './punch.js';
 import { reloadPose } from './reload.js';
+import { reloadAt, reloadTime } from './weapons.js';
 import { WEAPONS } from './weapons.js';
 import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
@@ -41,6 +42,9 @@ const LOOK = {
   swift: { skin: 0xd9a57f, cloth: 0x35536e, armor: 0x4fb7e8, dark: 0x1f2a35, hair: 0x2a1d18 },
   guard: { skin: 0xb98058, cloth: 0x575242, armor: 0xd9a441, dark: 0x2b2a27, hair: 0x1d1a18 },
   rush: { skin: 0xc68d68, cloth: 0x4a333c, armor: 0xe0574f, dark: 0x241d22, hair: 0xf0b64a },
+  shade: { skin: 0xcfa387, cloth: 0x2b2740, armor: 0x9a7be0, dark: 0x17151f, hair: 0x17151f },
+  pulse: { skin: 0xa8704a, cloth: 0x274a49, armor: 0x35c9a5, dark: 0x1a2628, hair: 0x20302f },
+  hook: { skin: 0xd4a27e, cloth: 0x3a4450, armor: 0x7fa0bd, dark: 0x20262d, hair: 0x6a4a30 },
   plain: { skin: 0xe39a72, cloth: 0xece4d4, armor: 0xe0664f, dark: 0x6d7680, hair: 0x5a4636 },
   armed: { skin: 0xe39a72, cloth: 0x3d5166, armor: 0xe0664f, dark: 0x1e2833, hair: 0x2a2320 },
 };
@@ -51,6 +55,13 @@ const GEAR = {
     chest: (c) => [[ball, c.armor, [-0.215, 0.44, 0], [0.095, 0.08, 0.1]], [ball, c.armor, [0.215, 0.44, 0], [0.095, 0.08, 0.1]], [box(0.34, 0.42, 0.06, 0.5), c.armor, [0, 0.27, 0.17]], [box(0.22, 0.28, 0.03, 0.5), c.dark, [0, 0.27, 0.2]]] },
   rush: { head: (c) => [...[0, 1, 2, 3, 4].map((i) => [cone(0.004, 0.028, 0.09, 6), c.hair, [0, 0.265 - Math.abs(i - 1.5) * 0.014, -0.05 + i * 0.032], [1, 1, 1], [0.25 + i * 0.12, 0, 0]]), [box(0.115, 0.075, 0.06, 0.45), c.armor, [0, 0.1, -0.065]], [box(0.15, 0.02, 0.15), c.dark, [0, 0.11, 0.005]]],
     chest: (c) => [[cone(0.004, 0.045, 0.13, 8), c.armor, [-0.215, 0.5, 0], [1, 1, 1], [0, 0, 0.5]], [cone(0.004, 0.045, 0.13, 8), c.armor, [0.215, 0.5, 0], [1, 1, 1], [0, 0, -0.5]], [box(0.3, 0.05, 0.03), c.armor, [0, 0.18, -0.115]]] },
+  // 그림자: 두건과 가면, 망토. 펄스: 안테나와 큰 헤드폰. 닻: 챙 넓은 투구와 등에 진 갈고리
+  shade: { head: (c) => [[ball, c.dark, [0, 0.17, 0.022], [0.108, 0.122, 0.118]], [box(0.13, 0.12, 0.04, 0.45), c.dark, [0, 0.1, -0.072]], [box(0.12, 0.018, 0.03), c.armor, [0, 0.163, -0.094]]],
+    chest: (c) => [[box(0.36, 0.5, 0.03, 0.5), c.dark, [0, 0.22, 0.17], [1, 1, 1], [-0.12, 0, 0]], [new THREE.TorusGeometry(0.1, 0.035, 8, 18).rotateX(Math.PI / 2), c.armor, [0, 0.49, 0.01]]] },
+  pulse: { head: (c) => [[ball, c.hair, [0, 0.18, 0.012], [0.092, 0.098, 0.102]], [cone(0.04, 0.04, 0.035), c.armor, [-0.1, 0.15, 0], [1, 1, 1], [0, 0, 1.57]], [cone(0.04, 0.04, 0.035), c.armor, [0.1, 0.15, 0], [1, 1, 1], [0, 0, 1.57]], [box(0.15, 0.035, 0.03), c.armor, [0, 0.165, -0.09]], [cone(0.004, 0.006, 0.16, 6), c.armor, [0.11, 0.25, 0]]],
+    chest: (c) => [[box(0.24, 0.3, 0.1, 0.3), c.dark, [0, 0.3, 0.18]], [new THREE.TorusGeometry(0.06, 0.012, 8, 20), c.armor, [0, 0.33, 0.235]], [cone(0.05, 0.05, 0.02), c.armor, [0, 0.33, -0.12], [1, 1, 1], [1.57, 0, 0]]] },
+  hook: { head: (c) => [[ball, c.armor, [0, 0.2, 0.008], [0.1, 0.085, 0.108]], [cone(0.15, 0.155, 0.015, 20), c.armor, [0, 0.19, 0]], [box(0.12, 0.07, 0.05, 0.45), c.hair, [0, 0.075, -0.07]]],
+    chest: (c) => [[box(0.05, 0.42, 0.04), c.armor, [0, 0.3, 0.17]], [new THREE.TorusGeometry(0.13, 0.022, 8, 18, Math.PI).rotateX(Math.PI), c.armor, [0, 0.16, 0.17]], [ball, c.armor, [-0.215, 0.45, 0], [0.085, 0.07, 0.09]], [ball, c.armor, [0.215, 0.45, 0], [0.085, 0.07, 0.09]]] },
   plain: { head: (c) => [[ball, c.armor, [0, 0.19, 0.012], [0.092, 0.09, 0.105]]], chest: () => [] },
   armed: { head: (c) => [[ball, c.dark, [0, 0.185, 0.01], [0.098, 0.1, 0.112]], [box(0.15, 0.04, 0.03), c.armor, [0, 0.165, -0.09]]], chest: () => [] },
 };
@@ -146,8 +157,8 @@ export function createBody(createGun, look = null, applyReload = null) {
     const out = Math.min(1, Math.max(0, (0.72 - s.draw) / 0.72)), ease = out * out * (3 - 2 * out);
     if (gun) { const little = gun.userData.small; T.set(...(little ? [0.21, -0.42, 0.02] : [0.2, 0.12, 0.2])); gun.position.copy(T).lerp(T2.set(0.07, 0.03, -0.3), ease); gun.rotation.set((1 - ease) * (little ? -1.3 : 1.5), (1 - ease) * 0.4, 0); }
     // 장전: 내 화면과 같은 동작을 총과 손에 입힌다
-    s.load = r.loading && gun ? s.load + dt / WEAPONS[r.w].reload : 0; if (s.load > 1) s.load = WEAPONS[r.w].shell ? s.load % 1 : 1;
-    const pose = gun && applyReload ? reloadPose(r.w, s.load, gun.userData.spots) : null, tip = pose ? pose.r : [0, 0, 0];
+    s.load = r.loading && gun ? s.load + dt : 0; const span = gun ? reloadTime(WEAPONS[r.w], r.tactical) : 1, at = gun && s.load ? reloadAt(WEAPONS[r.w], WEAPONS[r.w].shell ? s.load % span : Math.min(s.load, span), r.tactical) : { k: 0, rest: 0 };
+    const pose = gun && applyReload ? reloadPose(r.w, at.k, gun.userData.spots, at.rest) : null, tip = pose ? pose.r : [0, 0, 0];
     if (gun) { applyReload?.(gun, pose); s.tip = s.tip.map((q, i) => q + (tip[i] - q) * Math.min(1, dt * 18)); gun.rotation.x += s.tip[0]; gun.rotation.y += s.tip[1]; gun.rotation.z += s.tip[2]; gun.updateMatrix(); }
     const free = Math.max(climb, busy); if (gun) gun.visible = free < 0.5 && !(climb > 0.1) && s.draw < 0.72;
     grab(climb > 0.5 || (!r.w && !r.busy));

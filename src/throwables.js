@@ -5,17 +5,17 @@ import { RING_TOP, lookDir, rayWorld } from './physics.js';
 import { barrierUp, inIce, rayBarrier } from './skills.js';
 
 export const THROWS = {
-  frag: { name: '세열수류탄', role: '2초 뒤 터져요. 가까울수록 크게 다쳐요.', cooldown: 0, fuse: 2, radius: 7, damage: 122.5 },
+  frag: { name: '세열수류탄', role: '2초 뒤 넓게 터져요. 가까울수록 크게 다쳐요.', cooldown: 0, fuse: 2, radius: 9, damage: 95 },
   smoke: { name: '연막탄', role: '12초 동안 연기로 시야를 가려요.', cooldown: 25, fuse: 1.3, radius: 4, time: 12 },
   flash: { name: '섬광탄', role: '바라본 사람의 눈을 잠깐 멀게 해요.', cooldown: 20, fuse: 1.4, radius: 24, time: 2.8 },
   tear: { name: '최루탄', role: '8초 동안 느려지고 조준이 흔들려요.', cooldown: 22, fuse: 1.3, radius: 4, time: 8 },
   fire: { name: '소이 수류탄', role: '떨어진 자리가 6초 동안 불타요.', cooldown: 0, fuse: 3, radius: 3.2, time: 6, dps: 21, impact: true },
 };
 export const isThrow = (k) => typeof k === 'string' && Object.hasOwn(THROWS, k);
-export const THROW = { speed: 16, up: 3, delay: 0.18, gravity: 18, size: 0.1 };
+export const THROW = { speed: 16, up: 3, delay: 0.18, gravity: 18, size: 0.1, near: { speed: 7.5, up: 3 } };       // near: 가까이 던지기
 
-export function createThrown(kind, pos, yaw, pitch, mine) {
-  const d = lookDir(yaw, pitch).map((v) => v * THROW.speed); d[1] += THROW.up;
+export function createThrown(kind, pos, yaw, pitch, mine, near = false) {
+  const f = near ? THROW.near : THROW, d = lookDir(yaw, pitch).map((v) => v * f.speed); d[1] += f.up;
   return { kind, p: [...pos], v: d, age: 0, mine };
 }
 const inside = (solids, p) => solids.some((s) => [0, 1, 2].every((i) => p[i] + THROW.size > s.min[i] && p[i] - THROW.size < s.max[i])) || inIce(solids, p, THROW.size) || (solids.ring && p[1] < RING_TOP && Math.hypot(p[0], p[2]) > solids.ring - THROW.size);

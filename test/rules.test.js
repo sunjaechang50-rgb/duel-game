@@ -1,23 +1,23 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { DT, P, blocked, createPlayer, eyeY, solidsOf, stepPlayer } from '../src/physics.js';
-import { HEROES, SKILLS, createSkill, createWall, inIce, startSkill, stepSkill, wallSpot } from '../src/skills.js';
+import { HEROES, SKILLS, casting, cloaked, createSkill, createWall, inIce, startSkill, stepSkill, wallSpot } from '../src/skills.js';
 import { M, contested, createMatch, holder, outside, packMatch, receiveMatch, stepMatch, zoneRadius } from '../src/match.js';
-import { trace } from '../src/combat.js';
+import { castHook, stepBullet, trace } from '../src/combat.js';
 import { MAPS } from '../src/maps.js';
 import { WEAPONS } from '../src/weapons.js';
 import { THROWS, blastDamage, createThrown, stepThrown } from '../src/throwables.js';
-import { createField, stepCore, stepField } from '../src/items.js';
+import { createBag, createField, stepCore, stepField } from '../src/items.js';
 import { V, createVitals, damage, stepVitals } from '../src/vitals.js';
 import { createRemote, packState, receiveState, moveRemote } from '../src/remote.js';
 
 const floor = { x: 0, z: 0, y: -1, h: 1, w: 80, d: 80 };
 const use = (s, p, solids, sec, cutAt = Infinity) => { const ev = []; for (let t = 0; t < sec; t += DT) { const r = stepSkill(s, p, DT, t >= cutAt); if (r.event) ev.push([r.event, t]); stepPlayer(p, { fwd: 0, side: 0, scale: r.scale, force: r.force, rope: r.rope }, solids, DT); } return ev; };
 
-test('영웅마다 무장이 둘이고, 주 무기는 서로 겹치지 않는다', () => {
+test('영웅 6명마다 무장이 둘이고, 한 영웅의 두 무장은 주 무기가 다르다', () => {
   const all = Object.values(HEROES).flatMap((h) => { assert.equal(h.loads.length, 2); assert(SKILLS[h.skill]); return h.loads; });
   for (const l of all) { assert.equal(WEAPONS[l.primary].slot, 0); assert.equal(WEAPONS[l.secondary].slot, 1); assert(THROWS[l.throwable]); }
-  assert.equal(new Set(all.map((l) => l.primary)).size, 6);
+  assert.equal(all.length, 12); assert.equal(new Set(all.map((l) => l.primary)).size, 6); for (const h of Object.values(HEROES)) assert.notEqual(h.loads[0].primary, h.loads[1].primary);
 });
 test('와이어: 지붕 끝에 걸면 3m 위로 올라가고, 맞으면 끊기며, 너무 멀면 못 건다', () => {
   const solids = solidsOf([floor, { x: 0, z: -14, y: 0, w: 8, d: 6, h: 5 }]);
@@ -51,14 +51,14 @@ test('얼음 장벽: 투척물을 막고, 얼음 위에 설 수 있으며, 솟�
   const top = createPlayer({ x: 0, y: 4, z: -2.2, yaw: 0 }); for (let i = 0; i < 120; i++) stepPlayer(top, { fwd: 0, side: 0 }, solids); assert.equal(top.y, SKILLS.wall.h); assert(top.grounded);
   const mid = createPlayer({ x: 0.3, y: 0, z: -2.4, yaw: 0 }); stepPlayer(mid, { fwd: 0, side: 0 }, solids); assert(!inIce(solids, [mid.x, 0.9, mid.z], P.half - 0.02)); assert(blastDamage([0, 0.3, -4], { x: 0, y: 0, z: 0, h: 1.8 }, solids) === 0);
 });
-test('라운드: 준비, 싸움, 결과를 거쳐 5번 먼저 이기면 끝나고, 동시에 쓰러지면 점령전으로 다시 가린다', () => {
+test('라운드: 준비, 싸움, 결과를 거쳐 3번 먼저 이기면 끝나고, 동시에 쓰러지면 점령전으로 다시 가린다', () => {
   const m = createMatch(), on = { ready: [true, true], dead: [false, false], again: [false, false] };
   const run = (sec, o = {}) => { const out = []; for (let t = 0; t < sec; t += DT) { const e = stepMatch(m, DT, { ...on, ...o }); if (e) out.push(e); } return out; };
   assert.deepEqual(run(1, { ready: [true, false] }), []); assert.deepEqual(run(1), ['prep']); assert.deepEqual(run(M.prep), ['fight']);
   assert.deepEqual(run(1, { dead: [true, true] }), ['end']); assert.deepEqual(m.score, [0, 0]); assert.equal(m.winner, -1);
   run(M.end + 0.1); assert(m.tie && m.ph === 'prep' && m.t <= M.tiePrep); run(M.tiePrep); assert(m.ph === 'fight' && m.el >= M.cap); run(0.5, { dead: [true, true] }); run(M.end + M.tiePrep + 0.2); assert(m.tie); run(0.5, { dead: [false, true] }); assert.deepEqual(m.score, [1, 0]); m.score = [0, 0]; m.ph = 'end'; m.t = 0; m.winner = 0;
   run(M.prep + 0.1); assert(!m.tie && m.el < 1);  m.ph = 'end'; m.t = M.end; m.winner = 0;
-  for (let i = 1; i <= 5; i++) { run(M.end + M.prep + 0.2); assert.equal(m.ph, 'fight'); run(0.5, { dead: [false, true] }); assert.deepEqual(m.score, [i, 0]); }
+  for (let i = 1; i <= M.win; i++) { run(M.end + M.prep + 0.2); assert.equal(m.ph, 'fight'); run(0.5, { dead: [false, true] }); assert.deepEqual(m.score, [i, 0]); }
   assert.deepEqual(run(M.end + 1), ['over']); assert.deepEqual(run(3, { again: [true, false] }), []); assert.deepEqual(run(1, { again: [true, true] }), ['prep']); assert.deepEqual(m.score, [0, 0]);
 });
 test('손님은 순서가 뒤바뀐 옛 라운드 소식과 이상한 값을 버린다', () => {
@@ -105,4 +105,25 @@ test('막판 점령전: 혼자 8초 지키면 이기고, 둘 다 있으면 멈�
   m = fresh(M.cap); assert(go(m, 61, [IN, IN], [90, 120])); assert.equal(m.winner, 1); assert.equal(m.by, 'life');
   const g = createMatch(); m = fresh(M.cap); go(m, 2, [IN, OUT]); assert(receiveMatch(g, JSON.parse(JSON.stringify(packMatch(m))))); assert.equal(holder(g), 0); assert(Math.abs(g.cap[0] - 2) < 0.05); receiveMatch(g, { ...packMatch(m), c: [99, 'a'], i: 9 }); assert.deepEqual(g.cap, [0, 0]); assert.equal(g.inside, 0);
   assert(outside(fresh(M.cap + 1), OUT, 30) && !outside({ ...fresh(M.cap + 1), tie: true }, OUT, 30) && outside({ ...fresh(M.cap + 7), tie: true }, OUT, 30));
+});
+
+test('은신: 3.5초 동안 이어지고, 드러나면 바로 풀리며, 16초 뒤에 다시 쓴다', () => {
+  const p = createPlayer({ x: 0, y: 0, z: 0, yaw: 0 }), s = createSkill('cloak'); let on = 0; startSkill(s, p, [0, 1.6, 0], []); assert(!cloaked(s) && !casting(s));
+  for (let t = 0; t < 5; t += DT) { stepSkill(s, p, DT); if (cloaked(s)) on += DT; } assert(Math.abs(on - 3.5) < 0.05, `${on}`); assert.equal(startSkill(s, p, [0, 1.6, 0], []), 'cd');
+  s.cd = 0; startSkill(s, p, [0, 1.6, 0], []); for (let t = 0; t < 1; t += DT) stepSkill(s, p, DT); assert(cloaked(s)); stepSkill(s, p, DT, true); assert(!cloaked(s) && s.cd > 14);
+});
+test('갈고리: 12m 안의 상대를 조금 빗나가도 잡지만, 벽과 얼음 뒤, 너무 먼 상대는 못 잡는다', () => {
+  const k = SKILLS.hook, open = solidsOf([floor]), foe = (x, z) => ({ x, y: 0, z, h: 1.8, hp: 100 }), hit = (q, solids = open) => castHook([0, 1.6, 0], 0, 0, [q], solids, k).target;
+  assert(hit(foe(0, -11))); assert(hit(foe(0.4, -8))); assert(!hit(foe(0.9, -8))); assert(!hit(foe(0, -13))); assert(!hit(foe(0, 5)));
+  assert(!hit(foe(0, -8), solidsOf([floor, { x: 0, z: -4, y: 0, w: 4, d: 0.5, h: 3 }])));
+  const iced = solidsOf([floor]), wall = createWall(wallSpot(createPlayer({ x: 0, y: 0, z: 0, yaw: 0 }), iced, 8), iced, true); for (const b of wall) b.age = 1; iced.barriers = wall; assert(!hit(foe(0, -8), iced));
+});
+test('투척물은 멀리와 가까이가 다르고, 세열은 넓고 약하며, 셀은 3개로 시작한다', () => {
+  const solids = solidsOf([floor]), land = (near) => { const g = createThrown('smoke', [0, 1.6, 0], 0, 0, true, near); while (!stepThrown(g, solids, DT)); return -g.p[2]; };
+  assert(land(false) > land(true) * 1.6, `${land(false)} ${land(true)}`); assert(land(true) > 2 && land(true) < 9);
+  const d = (z) => blastDamage([0, 0.1, z], { x: 0, y: 0, z: 0, h: 1.8 }, solids); assert(d(-0.3) <= 95 && d(-0.3) > 80); assert(d(-8) > 0); assert.equal(createBag().cell, 3); assert.equal(createBag().bandage, 2);
+});
+test('저격 총알은 날아가서, 30m 거리에서는 0.1초 넘게 걸린다', () => {
+  assert.deepEqual(Object.values(WEAPONS).filter((w) => w.flies).map((w) => w.id), ['sniper']); const solids = solidsOf([floor]), b = { p: [0, 1.4, 0], v: [0, 0, -WEAPONS.sniper.speed], dist: 0 }; let t = 0, r = null;
+  while (!r && t < 1) { t += DT; r = stepBullet(b, [{ x: 0, y: 0, z: -30, h: 1.8, hp: 100 }], solids, DT); } assert(r?.target && t > 0.1 && t < 0.25, `${t}`);
 });

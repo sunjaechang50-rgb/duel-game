@@ -55,7 +55,7 @@ test('투척물은 양쪽에서 똑같이 날아가고 벽 안에 들어가지 �
 });
 test('수류탄, 섬광탄, 연막탄, 불의 범위와 엄폐', () => {
   const at = (x, z) => ({ x, y: 0, z, h: 1.8 });
-  assert(blastDamage([0, 0.2, 24], at(1, 24), solids) > 110); assert.equal(blastDamage([0, 0.2, 24], at(8, 24), solids), 0);
+  assert(blastDamage([0, 0.2, 24], at(1, 24), solids) > 80); assert.equal(blastDamage([0, 0.2, 24], at(10.2, 24), solids), 0);
   assert.equal(blastDamage([0, 0.2, 19.5], at(0, 17), solids), 0);
   assert(flashAmount([0, 1, 20], [0, 1.6, 26], 0, 0, solids, []) > 0.8); assert(flashAmount([0, 1, 20], [0, 1.6, 26], Math.PI, 0, solids, []) < 0.25);
   const smoke = createZone({ kind: 'smoke', p: [0, 0.2, 23] }, solids); smoke.age = 3;
@@ -87,4 +87,10 @@ test('맨손: 총보다 훨씬 느리게 쓰러뜨리고, 닿는 거리에서만
   assert(ttk(w, 1, true) > 4); assert.equal(punch([0, 1.62, 0], 0, 0, w.reach, [foe], solids).target, foe); assert(!punch([0, 1.62, 0], 0, 0, w.reach, [far], solids).target);
   const g = createGun(w); let n = 0; for (let t = 0; t < 3; t += 0.01) n += stepGun(g, true, 0.01) === 'shot'; assert(n >= 4 && n <= 5, `${n}`);
   const p = createPlayer({ x: 0, y: 0, z: 0, yaw: 0 }); shove(p, 0, w.knock, w.lift); for (let i = 0; i < 120; i++) stepPlayer(p, { fwd: 0, side: 0 }, solids); assert(p.z < -2 && p.z > -4.5, `${p.z}`); assert.equal(p.y, 0);
+});
+test('전술 재장전은 탄창이 빈 재장전보다 빠르고, 산탄총은 한 발씩 그대로다', () => {
+  for (const w of Object.values(WEAPONS).filter((q) => q.slot < 2)) {
+    const time = (left) => { const g = createGun(w); g.ammo = left; startReload(g); let t = 0; while (g.reloading > 0 && t < 30) { stepGun(g, false, DT); t += DT; } assert.equal(g.ammo, w.mag); return t; };
+    if (w.shell) assert(time(w.mag - 1) < 0.6); else { const a = time(1) / time(0); assert(a > 0.65 && a < 0.85, `${w.id} ${a}`); }
+  }
 });

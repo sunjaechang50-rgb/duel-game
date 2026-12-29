@@ -53,7 +53,7 @@ export function createTouch(root, on) {
 export function aimAssist(eye, yaw, pitch, foes, solids, zones, dt) {
   let best = null;
   for (const f of foes) {
-    if (f.hp <= 0 || f.protect > 0) continue;
+    if (f.hp <= 0 || f.protect > 0 || f.cloaked) continue;
     const tall = f.h ?? 1.8, dx = f.x - eye[0], dz = f.z - eye[2], flat = Math.hypot(dx, dz);
     if (flat > 40 || flat < 0.5) continue;
     let dy = Math.atan2(-dx, -dz) - yaw; dy = Math.atan2(Math.sin(dy), Math.cos(dy));

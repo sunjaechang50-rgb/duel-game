@@ -37,7 +37,7 @@ export function fight(map, heroes, levels, seed, rounds = 1, limit = 165) {
 }
 if (!process.env.SIM) {
   for (const [i, id] of Object.keys(MAPS).entries()) test(`${id}: AI끼리 스스로 찾아가 싸워 라운드를 끝낸다`, () => {
-    const { tally, rounds, bots } = fight(id, [['swift', 'guard'], ['rush', 'swift'], ['guard', 'rush'], ['swift', 'rush'], ['rush', 'guard']][i], ['normal', 'normal'], 77 + i, 2);
+    const { tally, rounds, bots } = fight(id, [['swift', 'hook'], ['rush', 'shade'], ['guard', 'pulse'], ['shade', 'hook'], ['pulse', 'guard']][i], ['normal', 'normal'], 77 + i, 2);
     assert.equal(rounds, 2); assert(tally.kinds.h > 10, JSON.stringify(tally)); assert(bots[0].nav.nodes.length > 300); for (const l of tally.len) assert(l > 3 && l < 160, `${l}`);
   });
 }
@@ -49,4 +49,9 @@ if (!process.env.SIM) test('막판이 되면 AI가 중앙으로 가서 점령전
     for (let t = 0; t < 40 && !done; t += DT) { done = stepMatch(m, DT, { ready: [true, true], dead: [false, b.v.hp <= 0], again: [false, false], at: [{ x: 0, z: 15 }, b.p], life: [175, 175] }); if ((sent -= DT) <= 0) { sent = 0.15; b.receive(packMatch(m)); } b.step(DT); }
     assert.equal(m.winner, 1, `${id} ${m.cap}`); assert.equal(m.by, 'cap', id);
   }
+});
+
+if (!process.env.SIM) test('새 영웅 셋의 스킬을 AI가 싸움 중에 쓰고, 맞히기도 한다', () => {
+  const { tally } = fight('colosseum', ['hook', 'pulse'], ['hard', 'hard'], 5, 4); assert(tally.kinds.xhook > 0 && tally.kinds.xpulse > 0, JSON.stringify(tally.kinds));
+  const b = fight('colosseum', ['shade', 'guard'], ['hard', 'hard'], 9, 2); assert(b.bots[0].rs.skill > 0 || b.tally.kinds.f > 0);
 });

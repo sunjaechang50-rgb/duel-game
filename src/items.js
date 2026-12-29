@@ -1,15 +1,16 @@
 import { V } from './vitals.js';
 
+// time 쓰는 시간, after 다 쓴 뒤 총을 다시 들 때까지 쏘지 못하는 시간
 export const ITEMS = {
-  cell: { name: '에너지 셀', stat: 'shield', amount: 25, time: 1.5 },
-  bandage: { name: '붕대', stat: 'hp', amount: 25, time: 4.5 },
+  cell: { name: '에너지 셀', stat: 'shield', amount: 25, time: 1.5, after: 0.45 },
+  bandage: { name: '붕대', stat: 'hp', amount: 25, time: 4.5, after: 0.7 },
   mid: { name: '중형 보호막', stat: 'shield', amount: 50 },      // 맵 곳곳에 무작위로 나온다. 닿는 즉시 보호막이 찬다
   ammo: { name: '탄약 상자' },                       // 닿는 즉시 예비 탄약을 채운다
   core: { name: '강화 셀' },                         // 맵 중앙에 나온다. 닿는 즉시 보호막이 100이 된다
 };
-export const RULES = { every: 12, first: 4, maxPairs: 3, carry: 4, start: 2, reach: 1.1 };
+export const RULES = { every: 12, first: 4, maxPairs: 3, carry: 4, start: { cell: 3, bandage: 2 }, reach: 1.1 };
 
-export const createBag = () => ({ cell: RULES.start, bandage: RULES.start, mid: 0, ammo: 0, core: 0, using: null, left: 0 });
+export const createBag = () => ({ ...RULES.start, mid: 0, ammo: 0, core: 0, using: null, left: 0, after: 0 });
 export const createField = () => ({ timer: RULES.first, list: [], nextId: 1, core: null });
 
 // 무작위 자리에 아이템을 놓는다. 대결에서는 중형 보호막만 나온다. 반대편 대칭 자리에도 같은 것을 놓아 두 사람에게 공평하다.
@@ -59,6 +60,7 @@ export function pickUp(f, bag, p) {
 // 'start' | 'cancel' | 'none'(없음) | 'full'(이미 가득)
 export function useItem(bag, kind, v) {
   if (v.hp <= 0) return 'none';
+  if (bag.after > 0) return 'wait';
   if (bag.using === kind) { bag.using = null; return 'cancel'; }
   if (!bag[kind]) return 'none';
   if (v[ITEMS[kind].stat] >= V[ITEMS[kind].stat]) return 'full';
@@ -67,12 +69,13 @@ export function useItem(bag, kind, v) {
 
 // 다 쓴 순간 그 종류를 돌려준다. 끝까지 써야 한 개가 줄어든다.
 export function stepBag(bag, v, dt) {
+  bag.after = Math.max(0, bag.after - dt);
   if (!bag.using) return null;
   if (v.hp <= 0) { bag.using = null; return null; }
   bag.left -= dt;
   if (bag.left > 0) return null;
   const kind = bag.using, it = ITEMS[kind];
-  bag.using = null; bag[kind]--;
+  bag.using = null; bag[kind]--; bag.after = it.after;
   v[it.stat] = Math.max(v[it.stat], Math.min(V[it.stat], v[it.stat] + it.amount));
   return kind;
 }

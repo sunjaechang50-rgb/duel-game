@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
 <title>맞대결</title>
-<meta name="claude:search" content="맞대결: 브라우저에서 하는 1인칭 총싸움 게임. 훈련장과 경기장에서 달리고 슬라이딩하며 영웅 3명의 스킬과 총 8종으로 AI와 겨룬다. 키보드와 마우스, 휴대폰 터치로 조작한다. 3D FPS practice range shooter game.">
+<meta name="claude:search" content="맞대결: 브라우저에서 하는 1인칭 총싸움 게임. 훈련장과 경기장에서 달리고 슬라이딩하며 영웅 6명의 스킬과 총 8종으로 AI와 겨룬다. 키보드와 마우스, 휴대폰 터치로 조작한다. 3D FPS practice range shooter game.">
 <style>
 :root{--ink:#16202a;--paper:#f6f1e6;--teal:#2fa39a;--coral:#e0664f;--sun:#f0b64a}
 *{box-sizing:border-box}
@@ -105,12 +105,14 @@ body:not([data-mode=range]):not(.editing) [data-b=challenge]{display:none}
 .name{white-space:nowrap;display:flex;gap:12px;align-items:center}.name input,#code-in{user-select:text}.name input{font:inherit;padding:8px 10px;border:2px solid #42596f;border-radius:6px;background:#0f171f;color:var(--paper)}
 #key-list{display:grid;grid-template-columns:minmax(96px,1fr) 2.2fr;gap:6px 12px;align-items:center;font-size:15px}#key-list button{padding:8px;font-size:14px}#key-list .wait{background:var(--sun);color:var(--ink)}#key-list .none{background:#7a3a34}.chip{display:inline-flex}.codes{display:flex;flex-wrap:wrap;gap:6px 0}#key-list .codes button{min-width:44px;padding:8px 11px}#key-list .codes .cut{min-width:30px;padding:8px 6px;margin:0 8px 0 1px;opacity:.75}
 #credits{font-size:13px;line-height:1.6;opacity:.85}#credits summary{cursor:pointer;padding:6px 0}#credits ul{margin:4px 0;padding-left:18px}#credits a{color:inherit}
-#key-note{min-height:1.6em;color:var(--sun)}
+#key-note{min-height:1.6em;color:var(--sun);position:sticky;top:0;z-index:2;background:var(--ink);padding:8px 0;margin:0}#key-list .codes .more{border:1px dashed #7d93a5;background:transparent;opacity:.9}#key-list .codes .more.none{background:#7a3a34}
 #editor{position:fixed;left:50%;top:3%;transform:translateX(-50%);display:none;gap:8px 14px;align-items:center;justify-content:center;flex-wrap:wrap;width:min(400px,60vw);padding:12px;border-radius:8px;background:var(--ink);font-size:14px;z-index:3}.editing #editor{display:flex}
 #editor strong{width:100%;text-align:center;font-size:16px}#editor input{width:110px;vertical-align:middle}#editor button{padding:8px 14px;font-size:14px}#editor #edit-done{background:var(--sun);color:var(--ink)}
 #touch button.picked{outline:3px solid var(--sun);outline-offset:3px}
 #injuries{position:absolute;left:0;right:0;bottom:188px;display:flex;gap:10px;justify-content:center;font-size:14px;font-weight:700}#injuries span{background:#7a2a22d9;border-radius:5px;padding:5px 10px}.touch #injuries{bottom:160px;font-size:12px}#numbers small{font-size:14px}
 #round{font-size:15px}#outside{position:absolute;left:0;right:0;top:27%;text-align:center;font-size:24px;font-weight:800;color:#ffb3a3}
+#hidden{position:fixed;inset:0;opacity:0;transition:opacity .25s;pointer-events:none;box-shadow:inset 0 0 140px 40px #6d57c8a8;background:#2b244822}#hidden.on{opacity:1}#spotted{position:absolute;left:0;right:0;top:33%;text-align:center;font-size:20px;font-weight:800;color:#ffb066}
+.heroes{grid-column:1/-1;display:grid;grid-template-columns:repeat(6,1fr);gap:6px}.heroes[hidden]{display:none}.heroes .pick{padding:7px 4px;text-align:center;align-items:center;gap:1px;border-color:transparent;border-bottom:3px solid var(--hero)}.heroes .pick[aria-pressed=true]{border-color:var(--hero)}.heroes strong{font-size:14px}.swap-note{grid-column:1/-1;justify-self:center;margin:0;padding:4px 12px;border-radius:6px;background:#10181fd9;color:#dfe7ec;font-size:13px}.swap-note[hidden]{display:none}.touch .heroes small{display:none}
 #capture{position:absolute;left:50%;top:112px;transform:translateX(-50%);width:min(340px,46vw);text-align:center;font-size:17px;font-weight:800}#capture div{position:relative;height:14px;margin-top:6px;border-radius:7px;overflow:hidden;background:#16202ab0}#capture i{position:absolute;top:0;bottom:0;width:0}#cap-me{left:0;background:#3fd0c0}#cap-foe{right:0;background:#ff6f55}#capture.out span{color:#ffb3a3}.touch #capture{top:78px;font-size:13px}.touch #capture div{height:10px}
 #banner{position:absolute;left:50%;top:20%;transform:translateX(-50%);width:min(560px,90vw);padding:18px 24px;border-radius:8px;background:#16202ae0;display:flex;flex-direction:column;gap:8px;align-items:center;text-align:center;text-shadow:none;word-break:keep-all}
 #banner-top{font-size:36px;line-height:1.1}#banner[data-won=true] #banner-top{color:var(--sun)}#banner[data-won=false] #banner-top{color:#ff9a86}
@@ -119,6 +121,7 @@ body:not([data-mode=range]):not(.editing) [data-b=challenge]{display:none}
 #hero-list .pick[aria-pressed=true]{border-color:var(--hero)}#hero-list strong{font-size:19px}#hero-list .pick:before{content:"";width:34px;height:5px;border-radius:3px;background:var(--hero);margin-bottom:4px}.pick:disabled{opacity:.4;cursor:default}
 #hero-info{display:flex;flex-direction:column;gap:3px;font-size:14px;line-height:1.5;color:#c3ccd3;word-break:keep-all}#hero-info strong{color:var(--paper);font-size:16px}
 #skill-name{font-style:normal}.over #shield{background:#b46bff}.over #shield-n{color:#d9b3ff}
+#dead-loads:has(.heroes:not([hidden])){top:57%!important}.touch #dead-loads:has(.heroes:not([hidden])){top:45%!important}
 #dead-loads{position:fixed;left:50%;top:66%;transform:translateX(-50%);display:grid;grid-template-columns:1fr 1fr;gap:8px;width:min(560px,90vw);z-index:2}
 @keyframes up{to{transform:translateY(-42px);opacity:0}}
 </style></head><body>
@@ -127,7 +130,7 @@ body:not([data-mode=range]):not(.editing) [data-b=challenge]{display:none}
   <div id="cross"><i></i><i></i><i></i><i></i></div><div id="dot"></div>
   <div id="hit"><svg viewBox="0 0 30 30" stroke="currentColor" stroke-width="3"><path d="M3 3l7 7M27 3l-7 7M3 27l7-7M27 27l-7-7"/></svg></div>
   <div id="numbers"></div>
-  <div id="score"><div><span>나</span><b id="mine">0</b><span>:</span><b id="theirs">0</b><span>상대</span></div><strong id="round"></strong><br><small id="ping"></small></div><div id="capture" hidden><span id="cap-text"></span><div><i id="cap-me"></i><i id="cap-foe"></i></div></div><div id="outside" hidden>구역 밖이에요! 중앙으로 돌아가세요</div>
+  <div id="score"><div><span>나</span><b id="mine">0</b><span>:</span><b id="theirs">0</b><span>상대</span></div><strong id="round"></strong><br><small id="ping"></small></div><div id="capture" hidden><span id="cap-text"></span><div><i id="cap-me"></i><i id="cap-foe"></i></div></div><div id="hidden"></div><div id="spotted" hidden>들켰어요! 상대에게 위치가 보여요</div><div id="outside" hidden>구역 밖이에요! 중앙으로 돌아가세요</div>
   <div id="banner" hidden><strong id="banner-top"></strong><span id="banner-sub"></span><div id="sum" hidden></div></div><div id="challenge" hidden></div>
   <div id="keys">Esc 메뉴 · T 기록 지우기</div>
   <div id="stats"><span><b id="downs">0</b>쓰러뜨림</span><span><b id="acc">-</b>명중률</span><span><b id="heads">0</b>머리 명중</span><span><b id="deaths">0</b>쓰러짐</span></div>
@@ -168,7 +171,7 @@ body:not([data-mode=range]):not(.editing) [data-b=challenge]{display:none}
     </div>
     <p class="offline">혼자 연습하는 버전이에요.</p>
     <h2>혼자 하기</h2>
-    <button class="wide" id="open-ai">AI와 대결<small>영웅을 고른 AI와 5라운드 선승제로 겨뤄요</small></button>
+    <button class="wide" id="open-ai">AI와 대결<small>영웅을 고른 AI와 3라운드를 먼저 이기면 승리예요</small></button>
     <div class="two"><button id="go-range">훈련장</button><button id="go-arena">고른 맵에서 연습</button></div>
     <button class="open-settings">설정</button>
   </section>
@@ -204,7 +207,7 @@ body:not([data-mode=range]):not(.editing) [data-b=challenge]{display:none}
     <label class="check"><input id="full" type="checkbox">컴퓨터에서 전체 화면으로 하기</label>
     <p>전체 화면이 아니면 Ctrl과 W를 함께 눌렀을 때 창이 닫힐 수 있어요. Shift를 다섯 번 연달아 눌러 Windows의 고정 키 창이 뜨면 "아니요"를 고르세요.</p>
     <p id="key-note" role="status"></p>
-    <p>+ 를 누르면 한 동작에 키를 네 개까지 둘 수 있어요. 키 이름을 누르면 바꾸고, × 를 누르면 지워요.</p>
+    <p>"+ 두 번째 키"를 누르고 원하는 키를 누르면 키가 더해져요. 한 동작에 네 개까지 둘 수 있어요. 키 이름을 누르면 그 키를 바꾸고, ×를 누르면 지워요.</p>
     <div id="key-list"></div>
     <button id="keys-reset">처음 키로 되돌리기</button>
     <button id="settings-done" class="main">설정 닫기</button>

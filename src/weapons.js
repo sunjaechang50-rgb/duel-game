@@ -17,9 +17,9 @@ export const WEAPONS = Object.fromEntries([
   { id: 'lmg', slot: 0, name: '경기관총', role: '오래 쏠 수 있지만 무겁고 재장전이 느려요.', mag: 75, reserve: 150, interval: 0.092, reload: 4.2,
     body: 12.25, head: 15.75, spread: 0.016, aimSpread: 0.0022, bloom: 0.0011, bloomMax: 0.012, moveSpread: 0.016, kick: 0.0095, side: 0.0045,
     speed: 210, move: 0.84, ads: 10, equip: 0.75, zoom: 1.5, sound: [0.85, 0.16, 0.6] },
-  { id: 'sniper', slot: 0, name: '저격소총', role: '머리를 맞히면 거의 쓰러져요. 조준하지 않으면 안 맞아요.', auto: false, mag: 5, reserve: 25, interval: 1.3, reload: 2.8,
+  { id: 'sniper', slot: 0, name: '저격소총', role: '머리를 맞히면 거의 쓰러져요. 총알이 날아가니 움직이는 상대는 조금 앞을 쏘세요.', flies: true, auto: false, mag: 5, reserve: 25, interval: 1.3, reload: 2.8,
     body: 96.25, head: 157.5, spread: 0.07, aimSpread: 0, bloom: 0, bloomMax: 0, moveSpread: 0.02, airSpread: 0.06, kick: 0.055, side: 0.006,
-    speed: 380, near: 60, far: 80, fall: 1, move: 0.9, ads: 10, equip: 0.7, zoom: 3.6, scope: true, sound: [0.6, 0.4, 0.85] },
+    speed: 200, near: 60, far: 80, fall: 1, move: 0.9, ads: 10, equip: 0.7, zoom: 3.6, scope: true, sound: [0.6, 0.4, 0.85] },
   { id: 'dmr', slot: 0, name: '지정사수소총', role: '한 발씩 정확하게, 중장거리용이에요.', auto: false, mag: 12, reserve: 60, interval: 0.25, reload: 2.2,
     body: 30.62, head: 42.88, spread: 0.02, aimSpread: 0.0006, bloom: 0.006, bloomMax: 0.02, moveSpread: 0.012, kick: 0.024, side: 0.005,
     speed: 300, near: 45, far: 70, fall: 0.9, move: 0.95, ads: 14, zoom: 2.2, scope: true, sound: [0.8, 0.22, 0.65] },
@@ -63,9 +63,19 @@ export function damageAt(w, part, dist) {
 export const createGun = (w = WEAPONS.ar) =>
   ({ w, ammo: w.mag, reserve: w.reserve, cd: 0, reloading: 0, bloom: 0, streak: 0 });
 
+// 전술 재장전: 탄창에 탄이 남아 있으면 노리쇠를 당기지 않아 더 빠르다. 값은 장전 동작에서 새 탄창이 들어간 때(0~1).
+// 여기 없는 총은 같은 동작을 조금 빠르게 하고, 산탄총은 원래 한 발씩 넣는다
+const SEATED = { ar: 0.67, smg: 0.62, dmr: 0.68, pistol: 0.6 }, RAISE = 0.13, BRISK = 0.82;
+export const reloadTime = (w, tactical) => w.reload * (!tactical || w.shell ? 1 : SEATED[w.id] ? SEATED[w.id] + RAISE : BRISK);
+// 장전 동작의 어디쯤인지 { k: 동작의 진행(0~1), rest: 총을 다시 드는 정도(0~1) }. t는 장전을 시작하고 지난 시간
+export function reloadAt(w, t, tactical) {
+  const c = tactical && !w.shell ? SEATED[w.id] : 0, k = t / w.reload;
+  return !tactical || w.shell ? { k, rest: 0 } : !c ? { k: k / BRISK, rest: 0 } : { k: Math.min(k, c), rest: Math.max(0, Math.min(1, (k - c) / RAISE)) };
+}
+export const loadState = (g) => (g.reloading > 0 ? reloadAt(g.w, g.loadTime - g.reloading, g.tactical) : { k: 0, rest: 0 });
 export function startReload(g) {
   if (g.reloading > 0 || g.ammo === g.w.mag || g.reserve === 0) return false;
-  g.reloading = g.w.reload; return true;
+  g.tactical = g.ammo > 0; g.reloading = g.loadTime = reloadTime(g.w, g.tactical); return true;
 }
 
 // trigger 누르는 중, fresh 방금 누름. 결과: 'shot' | 'empty' | 'reloaded' | 'shell' | null
@@ -81,7 +91,7 @@ export function stepGun(g, trigger, dt, fresh = trigger) {
       g.reloading = 0;
       const n = g.w.shell ? 1 : Math.min(g.w.mag - g.ammo, g.reserve);
       g.ammo += n; g.reserve -= n;
-      if (g.w.shell && g.ammo < g.w.mag && g.reserve > 0) { g.reloading = g.w.reload; return 'shell'; }
+      if (g.w.shell && g.ammo < g.w.mag && g.reserve > 0) { g.reloading = g.loadTime = g.w.reload; return 'shell'; }
       return 'reloaded';
     }
   }

@@ -47,3 +47,9 @@ test('반격은 보일 때만 하고 벽 너머로는 쏘지 않는다', () => {
     let n = 0; for (let i = 0; i < 500; i++) if (stepReturnFire(t, p, solids, 0.01)) n++; return n; };
   assert.equal(fire(14, 20, 14, 26), 5); assert.equal(fire(0, 16, 0, 24), 0);
 });
+test('회복과 보호막 충전을 마치면 잠깐 다른 행동을 못 하고, 곧 풀린다', () => {
+  for (const [kind, low] of [['cell', 0.4], ['bandage', 0.6]]) {
+    const bag = createBag(), v = createVitals(); v.hp = 20; v.shield = 10; assert.equal(useItem(bag, kind, v), 'start'); while (!stepBag(bag, v, 0.01)); assert(bag.after > low); assert.equal(useItem(bag, kind, v), 'wait');
+    for (let i = 0; i < 80; i++) stepBag(bag, v, 0.01); assert.equal(useItem(bag, kind, v), 'start');
+  }
+});

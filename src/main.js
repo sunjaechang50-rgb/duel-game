@@ -15,7 +15,7 @@ import { reloadPose, reloadSounds } from './reload.js';
 import { applyReload } from './models.js';
 import { createRemote, moveRemote, packState, receiveState } from './remote.js';
 import { createAvatar, createDummy, createItem, createView } from './view.js';
-import { setVolume, sfx, spatial, unlock } from './sound.js';
+import { clipState, setVolume, sfx, spatial, unlock } from './sound.js';
 import { HEROES, SKILLS, SLOWED, createWall, createSkill, isHero, startSkill, stepSkill, wallAhead, wallSpot } from './skills.js';
 import { M, createMatch, packMatch, receiveMatch, stepMatch, zoneRadius } from './match.js';
 
@@ -615,7 +615,7 @@ function listen(dt) {
   if (r.wind && !e.wind) heard(r, 36, () => (r.hero === 'rush' ? sfx.charge() : r.hero === 'swift' ? sfx.wire() : null));
   if (r.go && !e.go) heard(r, 36, () => (r.hero === 'rush' ? sfx.dash() : sfx.pull()));
   if (r.using !== e.using) { e.heal = e.time = 0; }
-  if (r.using) { e.time += dt; if ((e.heal -= dt) <= 0) { e.heal = r.using === 'bandage' ? 0.74 : 0.42; heard(r, 34, () => sfx.heal(r.using, Math.min(1, e.time / ITEMS[r.using].time))); } }
+  if (r.using) { e.time += dt; if ((e.heal -= dt) <= 0) { e.heal = r.using === 'bandage' ? 0.62 : 0.42; heard(r, 34, () => sfx.heal(r.using, Math.min(1, e.time / ITEMS[r.using].time))); } }
   Object.assign(e, { slide: r.sliding, climb: r.climbing, wind: r.wind, go: r.go, w: r.w, using: r.using, loading: r.loading });
 }
 
@@ -856,7 +856,7 @@ function tick(dt) {
   landed.clear();
   stepThrowables(dt, alive);
   const done = stepBag(bag, vitals, dt);
-  if (bag.using && (healTick -= dt) <= 0) { healTick = bag.using === 'bandage' ? 0.74 : 0.42; sfx.heal(bag.using, 1 - bag.left / ITEMS[bag.using].time); } else if (!bag.using) healTick = 0;
+  if (bag.using && (healTick -= dt) <= 0) { healTick = bag.using === 'bandage' ? 0.62 : 0.42; sfx.heal(bag.using, 1 - bag.left / ITEMS[bag.using].time); } else if (!bag.using) healTick = 0;
   if (done) { rs.healed += ITEMS[done].amount; if (done === 'bandage') { inj = createInjury(); sfx.tear(); } else sfx.healed(); toast(done === 'cell' ? `보호막 +${ITEMS.cell.amount}` : `체력 +${ITEMS.bandage.amount}`); }
   if (world.stations) stepStations(field, world.stations, dt);
   else if ((mode !== 'duel' || isHost) && fighting()) { stepField(field, world.items, dt, mode === 'duel' ? ['mid'] : ['mid', 'mid', 'ammo']); if (stepCore(field, { x: 0, y: world.core, z: 0 }, M.core, M.coreAgain, dt) && mode !== 'duel') toast('중앙에 강화 셀이 나왔어요'); }
@@ -1090,7 +1090,7 @@ applyQuality(); setMode('arena'); drawLoadout(); drawMaps(); drawKeys();
 if (local) window.__duel = { cast, get placing() { return placing; }, rematch, get match() { return match; }, get skill() { return skill; }, get barriers() { return barriers; }, get report() { return report; }, get rs() { return rs; }, swapTo, toss, equipLoadout, loadout, settings, get mapId() { return mapId; }, get gun() { return gun; }, get zones() { return zones; }, get blind() { return blind; }, player, vitals, bag, field, stats, held, mouse, get remote() { return remote; }, get mode() { return mode; } };
 if (location.hash === '#test') {
   // 자동 점검용: 그리기 반복을 멈추고 시간을 직접 넘긴다.
-  window.__duel = { startBot, get bot() { return bot; }, get inj() { return inj; }, frames(sec, draws = 1) { started = entered = playing = true; document.body.classList.add('playing'); const n = Math.round(sec * 60); for (let i = 0; i < n; i++) { advance(1 / 60); if (n - i <= draws) draw(1, 1 / 60, sim); } }, cast, get placing() { return placing; }, get match() { return match; }, get skill() { return skill; }, get barriers() { return barriers; }, setMode, drawRound, set remote(r) { remote = r; }, get remote() { return remote; }, set report(r) { report = r; }, get rs() { return rs; }, get avatar() { return avatar; }, get targets() { return targets; }, get gun() { return gun; }, get zones() { return zones; }, get bullets() { return bullets; }, get blind() { return blind; }, pouch, touch, swapTo, toss, equipLoadout, loadout, press, lift, player, stats, vitals, bag, field, takeHit, use, settings, held, mouse, pressed, P, view,
+  window.__duel = { unlock, clipState, startBot, get bot() { return bot; }, get inj() { return inj; }, frames(sec, draws = 1) { started = entered = playing = true; document.body.classList.add('playing'); const n = Math.round(sec * 60); for (let i = 0; i < n; i++) { advance(1 / 60); if (n - i <= draws) draw(1, 1 / 60, sim); } }, cast, get placing() { return placing; }, get match() { return match; }, get skill() { return skill; }, get barriers() { return barriers; }, setMode, drawRound, set remote(r) { remote = r; }, get remote() { return remote; }, set report(r) { report = r; }, get rs() { return rs; }, get avatar() { return avatar; }, get targets() { return targets; }, get gun() { return gun; }, get zones() { return zones; }, get bullets() { return bullets; }, get blind() { return blind; }, pouch, touch, swapTo, toss, equipLoadout, loadout, press, lift, player, stats, vitals, bag, field, takeHit, use, settings, held, mouse, pressed, P, view,
     run(sec, click) { if (click) freshShot = 0.15; started = playing = true; document.body.classList.add('playing'); for (let i = 0; i < sec / DT; i++) tick(DT); draw(1, 1 / 60, 0); },
     menu() { draw(1, 0, 0); } };
 } else requestAnimationFrame(frame);

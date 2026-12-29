@@ -103,7 +103,7 @@ export function createView(canvas) {
   function setGun(id) {
     for (const m of Object.values(models)) m.visible = false;
     const m = models[id] ??= createGunModel(id);
-    m.visible = true; gun.add(m); gun.userData = m.userData; flash.position.set(0, 0.012, m.userData.muzzle - 0.06);
+    m.visible = true; gun.add(m); gun.userData = m.userData; flash.position.set(0, m.userData.muzzleY ?? 0.012, m.userData.muzzle - 0.06);
   }
   setGun('ar');
   // 벽을 탈 때 보이는 두 팔. 번갈아 짚고 오르다가, 끝에서는 두 손으로 모서리를 짚고 몸을 밀어 올린다. k: 넘어가는 정도(0~1), 아직이면 null

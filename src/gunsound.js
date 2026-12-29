@@ -40,6 +40,23 @@ export function renderShot(id, sr, rand = Math.random) {
   if (v.mech) { metal(out, sr, 0.022, v.mech * 0.32, 2100, 0.012, rand); metal(out, sr, 0.05, v.mech * 0.26, 1500, 0.014, rand); }
   return finish(out, v.gain, sr);
 }
+// 녹음한 총성에서 총마다 다른 소리를 만든다: [녹음, 재생 속도(낮을수록 묵직하다), 길이(초), 계산한 낮은 울림을 섞는 양]
+export const TAKE = {
+  ar: ['rifle', 1, 0.6, 0.1], smg: ['pistol', 1.1, 0.4, 0.1], lmg: ['rifle', 0.9, 0.62, 0.2], dmr: ['rifle', 0.84, 1.2, 0.2], sniper: ['rifle', 0.68, 1.9, 0.45],
+  shotgun: ['rifle', 0.6, 1.2, 0.55], pistol: ['pistol', 1, 0.7, 0], revolver: ['pistol', 0.72, 0.95, 0.35],
+};
+export function renderTake(id, clip, sr, rand = Math.random) {
+  const [, speed, len, low] = TAKE[id], rate = speed * (0.985 + rand() * 0.03), out = new Float32Array(Math.floor(Math.min(len, clip.length / sr / rate) * sr)), under = low ? renderShot(id, sr, rand) : null;
+  let f = 0; const k = lp(420, sr), fade = 0.45 * out.length;
+  for (let i = 0; i < out.length; i++) {
+    const at = i * rate, n = Math.floor(at), a = clip[n] || 0, v = a + ((clip[n + 1] || 0) - a) * (at - n);
+    if (under) f += ((under[i] || 0) - f) * k;
+    out[i] = (v + f * low * 1.8) * Math.min(1, (out.length - i) / fade) ** 1.5;
+  }
+  return finish(out, VOICE[id].gain * 0.95, sr);
+}
+// 녹음 앞의 빈 부분을 잘라 내고 크기를 맞춘다
+export function trimClip(d) { let top = 0; for (const x of d) top = Math.max(top, Math.abs(x)); let i = 0; while (i < d.length && Math.abs(d[i]) < top * 0.04) i++; return Float32Array.from(d.subarray(Math.max(0, i - 40)), (x) => x / (top || 1)); }
 function finish(out, gain, sr) {
   let top = 0; for (const x of out) top = Math.max(top, Math.abs(x)); const fade = Math.floor(0.03 * sr);
   for (let i = 0; i < out.length; i++) out[i] = clamp1((out[i] / (top || 1)) * gain) * Math.min(1, (out.length - i) / fade);

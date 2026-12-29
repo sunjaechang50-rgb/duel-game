@@ -1,5 +1,6 @@
-// 소리 파일 없이 브라우저에서 직접 합성한다. 총과 기계, 천 소리는 gunsound.js에서 파형을 미리 계산해 둔다.
-import { VOICE, isClick, renderClick, renderShot, renderTear, renderWrap } from './gunsound.js';
+// 소리 파일 없이 브라우저에서 직접 합성한다. 총과 천 소리는 녹음(sounddata.js)을 다듬어 쓰고, 녹음을 못 읽으면 gunsound.js가 계산한 소리를 쓴다.
+import { TAKE, VOICE, isClick, renderClick, renderShot, renderTake, renderTear, renderWrap, trimClip } from './gunsound.js';
+import { CLIPS } from './sounddata.js';
 let ctx, master, noise, volume = 0.5, out = null;
 
 export function unlock() {
@@ -18,16 +19,22 @@ export function unlock() {
   warm();
 }
 // 같은 소리도 여러 벌 만들어 번갈아 쓴다. 메뉴에 있는 동안 조금씩 미리 계산한다.
-const RATE = 44100, made = new Map();
+const RATE = 44100, clips = {}, made = new Map();
 function takes(name, n, render) {
   let list = made.get(name); if (!list) made.set(name, list = { n, at: 0, bufs: [], render });
   return list;
 }
 function fill(list) { const d = list.render(), b = ctx.createBuffer(1, d.length, RATE); b.copyToChannel(d, 0); list.bufs.push(b); }
-const shotTakes = (id) => takes(`shot-${id}`, 3, () => renderShot(id, RATE)), wrapTakes = () => takes('wrap', 4, () => renderWrap(RATE));
+const shotTakes = (id) => takes(`shot-${id}`, 3, () => (clips[TAKE[id][0]] ? renderTake(id, clips[TAKE[id][0]], RATE) : renderShot(id, RATE))), wrapTakes = () => takes('wrap', 4, () => clips.wrap || renderWrap(RATE));
+// 녹음을 풀어 clips에 넣는다. 한 번만 하면 된다
+async function record() {
+  const off = new (window.OfflineAudioContext || window.webkitOfflineAudioContext)(1, 1, RATE);
+  await Promise.all(Object.entries(CLIPS).map(async ([k, d]) => { try { const b = await off.decodeAudioData(Uint8Array.from(atob(d), (c) => c.charCodeAt(0)).buffer); clips[k] = trimClip(b.getChannelData(0)); } catch { /* 계산한 소리로 대신한다 */ } }));
+  for (const k of [...made.keys()]) if (/^(shot-|wrap|tear)/.test(k)) made.delete(k);
+}
 let warming = false;
-function warm() {
-  if (warming) return; warming = true;
+async function warm() {
+  if (warming) return; warming = true; await record();
   const todo = [...Object.keys(VOICE).map(shotTakes), wrapTakes()];
   const next = () => { const q = todo.find((l) => l.bufs.length < l.n); if (q) { fill(q); setTimeout(next, 30); } }; setTimeout(next, 60);
 }
@@ -70,6 +77,8 @@ export function spatial(pan, vol, play) {
   try { play(); } finally { out = null; }
 }
 
+export const clipState = () => Object.fromEntries(Object.entries(clips).map(([k, v]) => [k, v.length]));
+
 export const sfx = {
   // 회복 소리. 에너지 셀은 점점 높아지는 전기음, 붕대는 한 바퀴씩 감는 소리. k는 진행 정도(0~1)
   heal(kind, k) {
@@ -99,7 +108,7 @@ export const sfx = {
   shot(id, far = 1, dist = 0) { play(shotTakes(id), 1.15 * far, dist); },
   // 노리쇠, 펌프, 다음 발이 준비된 소리
   click(kind, gain) { click(kind, gain); },
-  tear() { play(takes('tear', 2, () => renderTear(RATE)), 0.9); },
+  tear() { play(takes('tear', 2, () => clips.rip || renderTear(RATE)), 0.9); },
   swap() { hiss(0.2, 0.07, 'bandpass', 1500); hiss(0.2, 0.05, 'bandpass', 2300, 0.12); },
   shell() { click('shell', 0.6); },
   toss() { hiss(0.16, 0.18, 'bandpass', 700); },

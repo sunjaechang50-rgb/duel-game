@@ -4,7 +4,7 @@ import { defaultKeys, moveKeys } from '../src/controls.js';
 import { DT, createPlayer, eyeY, solidsOf, stepPlayer } from '../src/physics.js';
 import { SKILLS, createSkill, createWall, startSkill, stepSkill, wallAhead, wallSpot } from '../src/skills.js';
 import { CYCLE, WEAPONS } from '../src/weapons.js';
-import { VOICE, renderClick, renderShot, renderTear, renderWrap } from '../src/gunsound.js';
+import { VOICE, renderClick, renderShot, renderTake, renderTear, renderWrap, trimClip } from '../src/gunsound.js';
 
 test('새 기본 키: Ctrl 앉기, Shift 달리기, E 스킬. 저장된 옛 기본 키는 옮기고 직접 바꾼 키는 지킨다', () => {
   const now = defaultKeys(); assert.deepEqual([now.low, now.run, now.skill, now.nade], ['ControlLeft', 'ShiftLeft', 'KeyE', 'Digit4']);
@@ -39,5 +39,6 @@ test('얼음 장벽은 바라보는 거리에 서고, 벽 너머로는 가지 �
 test('다음 발 신호는 쏠 수 있게 되는 순간에 난다', () => { for (const [id, list] of Object.entries(CYCLE)) { assert.ok(list.every(([t]) => t <= WEAPONS[id].interval)); if (list.at(-1)[1] === 'ready') assert.equal(list.at(-1)[0], WEAPONS[id].interval); } });
 test('소리 파형에 이상한 값이 없고, 총마다 있다', () => {
   for (const w of Object.values(WEAPONS)) if (!w.melee) assert.ok(VOICE[w.id]);
+  const clip = trimClip(Float32Array.from({ length: 4000 }, (_, i) => (i < 300 ? 0 : Math.sin(i) * Math.exp(-i / 900)))); for (const id of Object.keys(VOICE)) { const d = renderTake(id, clip, 8000); assert.ok(d.length > 1000 && d.every((v) => Number.isFinite(v) && Math.abs(v) <= 1)); }
   for (const d of [...Object.keys(VOICE).map((k) => renderShot(k, 8000)), ...new Set(Object.values(CYCLE).flat().map((q) => q[1]))].map((d) => (typeof d === 'string' ? renderClick(d, 8000) : d)).concat([renderWrap(8000), renderTear(8000)])) assert.ok(d.length > 400 && d.every((v) => Number.isFinite(v) && Math.abs(v) <= 1) && d.some((v) => Math.abs(v) > 0.3));
 });

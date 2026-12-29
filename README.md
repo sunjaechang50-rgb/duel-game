@@ -10,3 +10,6 @@
 - `src/skills.js` 영웅 3명, 무장 조합, 스킬 수치. `match.js` 라운드 진행, 좁아지는 구역, 강화 셀 시간(방장이 계산).
 - 각자 자기 움직임과 체력을 계산한다. 맞았는지는 쏜 쪽이 판정하고, 아이템은 방장이 관리한다.
 - 점검: `npx peerjs --port 9107` 같은 로컬 중개 서버를 켜고 주소 뒤에 `#broker=9107`을 붙이면 인터넷 없이 연결된다.
+
+## 가져온 자료
+- 총 모양(`src/gunmesh.js`): Quaternius, Ultimate Gun Pack (2019), CC0 1.0. `tools/bake-guns.py`로 만든다.

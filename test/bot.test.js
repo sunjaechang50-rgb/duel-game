@@ -27,7 +27,7 @@ export function fight(map, heroes, levels, seed, rounds = 1, limit = 125) {
     t += DT;
     const e = stepMatch(m, DT, { ready: [true, true], dead: bots.map((b) => b.v.hp <= 0), again: [true, true] });
     if (e) { if (e === 'prep') { field.list = []; barriers.length = zones.length = thrown.length = 0; } if (e === 'end') { tally.len.push(m.el); if (m.winner >= 0) tally.wins[m.winner]++; r++; } for (const b of bots) b.receive(packMatch(m)); }
-    if (m.ph === 'fight') { stepField(field, world.items, DT, rand); stepCore(field, { x: 0, y: world.core, z: 0 }, M.core, M.coreAgain, DT); }
+    if (m.ph === 'fight') { stepField(field, world.items, DT, ['mid'], rand); stepCore(field, { x: 0, y: world.core, z: 0 }, M.core, M.coreAgain, DT); }
     for (let i = barriers.length - 1; i >= 0; i--) if ((barriers[i].age += DT) > SKILLS.wall.time || barriers[i].hp <= 0) barriers.splice(i, 1);
     for (let i = thrown.length - 1; i >= 0; i--) if (stepThrown(thrown[i], world.solids, DT)) { const g = thrown.splice(i, 1)[0]; if (hasZone(g.kind)) zones.push(createZone(g, world.solids)); else for (const b of bots) b.pop(g); }
     for (let i = zones.length - 1; i >= 0; i--) if ((zones[i].age += DT) > THROWS[zones[i].kind].time) zones.splice(i, 1);

@@ -1,12 +1,10 @@
 // 체력과 에너지 보호막. 플레이어와 과녁이 같은 규칙을 쓴다.
 export const V = {
-  hp: 100, shield: 100, over: 150,      // over: 중앙 강화 셀을 먹었을 때의 보호막. 저절로는 100까지만 찬다
-  regenDelay: 5,      // 마지막 교전 뒤 보호막이 차기 시작할 때까지(초)
-  regenRate: 12,      // 1초에 차는 보호막
+  hp: 100, shield: 75, over: 100,       // over: 중앙 강화 셀을 먹었을 때의 보호막. 다른 방법으로는 75까지만 찬다
   respawn: 2.5, protect: 1.5,
 };
 
-export const createVitals = () => ({ hp: V.hp, shield: V.shield, calm: V.regenDelay, dead: 0, protect: 0 });
+export const createVitals = () => ({ hp: V.hp, shield: V.shield, dead: 0, protect: 0 });
 
 // 부상. 총알에 맞아 체력이 깎였을 때만 생긴다(보호막이 다 막으면 생기지 않는다). 시간이 지나거나 붕대를 쓰면 낫는다.
 export const INJURY = { leg: { time: 2, slow: 0.72 }, arm: { time: 2.5, spread: 0.02, aim: 0.008, kick: 1.3 } };
@@ -23,11 +21,11 @@ export function stepInjury(inj, dt) { inj.arm = Math.max(0, inj.arm - dt); inj.l
 export function damage(v, amount) {
   if (v.hp <= 0 || v.protect > 0) return null;
   const toShield = Math.min(v.shield, amount), toHp = Math.min(v.hp, amount - toShield);
-  v.shield -= toShield; v.hp -= toHp; v.calm = 0;
+  v.shield -= toShield; v.hp -= toHp;
   return { toShield, toHp, broke: toShield > 0 && v.shield === 0, down: v.hp <= 0 };
 }
 
-// 체력은 여기서 절대 차지 않는다. 부활하거나 붕대를 써야만 찬다. 부활한 순간 true
+// 체력도 보호막도 저절로 차지 않는다. 체력은 붕대, 보호막은 에너지 셀과 맵의 보호막 아이템으로만 채운다. 부활한 순간 true
 // 라운드 대결에서는 respawn을 끄고, 다음 라운드가 시작될 때 새로 채운다.
 export function stepVitals(v, dt, respawn = true) {
   v.protect = Math.max(0, v.protect - dt);
@@ -37,7 +35,5 @@ export function stepVitals(v, dt, respawn = true) {
     Object.assign(v, createVitals(), { protect: V.protect });
     return true;
   }
-  v.calm += dt;
-  if (v.calm >= V.regenDelay && v.shield < V.shield) v.shield = Math.min(V.shield, v.shield + V.regenRate * dt);
   return false;
 }

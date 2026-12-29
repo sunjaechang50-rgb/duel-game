@@ -8,7 +8,7 @@ import { MAPS } from '../src/maps.js';
 import { WEAPONS } from '../src/weapons.js';
 import { THROWS, blastDamage, createThrown, stepThrown } from '../src/throwables.js';
 import { createField, stepCore, stepField } from '../src/items.js';
-import { createVitals, damage, stepVitals } from '../src/vitals.js';
+import { V, createVitals, damage, stepVitals } from '../src/vitals.js';
 import { createRemote, packState, receiveState, moveRemote } from '../src/remote.js';
 
 const floor = { x: 0, z: 0, y: -1, h: 1, w: 80, d: 80 };
@@ -66,11 +66,11 @@ test('손님은 순서가 뒤바뀐 옛 라운드 소식과 이상한 값을 버
 test('구역은 40초부터 좁아져 115초에 사라진다', () => {
   assert.equal(zoneRadius(39, 30), 30); assert(zoneRadius(60, 30) < 30 && zoneRadius(60, 30) > M.small); assert.equal(Math.round(zoneRadius(80, 30)), M.small); assert.equal(zoneRadius(120, 30), 0);
 });
-test('강화 셀은 중앙에 하나만 나오고, 보호막 150은 저절로 다시 차지 않는다', () => {
+test('강화 셀은 중앙에 하나만 나오고, 늘어난 보호막은 저절로 다시 차지 않는다', () => {
   const f = createField(); let n = 0; for (let t = 0; t < 60; t += 0.1) n += stepCore(f, { x: 0, y: 1, z: 0 }, 25, 35, 0.1); assert.equal(n, 1);
   f.list.length = 0; for (let t = 0; t < 34; t += 0.1) n += stepCore(f, { x: 0, y: 1, z: 0 }, 25, 35, 0.1); assert.equal(n, 1);
   for (let i = 0; i < 200; i++) { const q = createField(); stepField(q, [{ x: 1, y: 0, z: 1 }], 4); assert(q.list.every((e) => e.kind !== 'core')); }
-  const v = createVitals(); v.shield = 150; damage(v, 20); for (let i = 0; i < 2000; i++) stepVitals(v, 0.01); assert.equal(v.shield, 130);
+  const v = createVitals(); v.shield = V.over; damage(v, 20); for (let i = 0; i < 2000; i++) stepVitals(v, 0.01); assert.equal(v.shield, V.over - 20);
   v.hp = 0; for (let i = 0; i < 1000; i++) assert(!stepVitals(v, 0.01, false)); assert.equal(v.hp, 0);
 });
 for (const [id, m] of Object.entries(MAPS)) test(`${id}: 점프대로 3m 넘게 뜨고, 강화 셀 자리에 설 수 있다`, () => {
@@ -78,9 +78,9 @@ for (const [id, m] of Object.entries(MAPS)) test(`${id}: 점프대로 3m 넘게 
   assert(!blocked(m.solids, 0, m.core + 0.01, 0, P.stand)); assert(blocked(m.solids, 0, m.core - 0.05, 0, 1));
 });
 test('상대의 영웅, 스킬, 회복 종류가 전해지고 이상한 값은 무시한다', () => {
-  const p = createPlayer({ x: 0, y: 0, z: 0, yaw: 0 }), v = createVitals(), r = createRemote(); v.shield = 150;
+  const p = createPlayer({ x: 0, y: 0, z: 0, yaw: 0 }), v = createVitals(), r = createRemote(); v.shield = V.over;
   assert(receiveState(r, JSON.parse(JSON.stringify(packState(1, 0, p, v, 1, 0, true, 'bandage', 'smg', { hero: 'rush', round: 3, phase: 'wind', anchor: [1, 2, 3], again: true }))), 0)); moveRemote(r, 500, 0.01);
-  assert.equal(r.hero, 'rush'); assert.equal(r.shield, 150); assert.equal(r.using, 'bandage'); assert(r.wind && !r.go && r.again); assert.deepEqual(r.anchor, [1, 2, 3]); assert.equal(r.round, 3);
+  assert.equal(r.hero, 'rush'); assert.equal(r.shield, V.over); assert.equal(r.using, 'bandage'); assert(r.wind && !r.go && r.again); assert.deepEqual(r.anchor, [1, 2, 3]); assert.equal(r.round, 3);
   assert(receiveState(r, { ...packState(2, 5, p, v, 1, 0, true, null, 'smg', {}), h: '__proto__', a: ['x', 1, 2] }, 5)); assert.equal(r.hero, 'rush'); assert.equal(r.anchor, null);
 });
 test('와이어: 옆으로 달리다 걸면 휘어서 날아가고, 놓으면 속도가 이어진다', () => {

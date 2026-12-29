@@ -5,11 +5,11 @@ import { lookDir, rayWorld } from './physics.js';
 import { barrierUp, inIce, rayBarrier } from './skills.js';
 
 export const THROWS = {
-  frag: { name: '세열수류탄', role: '2초 뒤 터져요. 가까울수록 크게 다쳐요.', cooldown: 0, fuse: 2, radius: 7, damage: 140 },
+  frag: { name: '세열수류탄', role: '2초 뒤 터져요. 가까울수록 크게 다쳐요.', cooldown: 0, fuse: 2, radius: 7, damage: 122.5 },
   smoke: { name: '연막탄', role: '12초 동안 연기로 시야를 가려요.', cooldown: 25, fuse: 1.3, radius: 4, time: 12 },
   flash: { name: '섬광탄', role: '바라본 사람의 눈을 잠깐 멀게 해요.', cooldown: 20, fuse: 1.4, radius: 24, time: 2.8 },
   tear: { name: '최루탄', role: '8초 동안 느려지고 조준이 흔들려요.', cooldown: 22, fuse: 1.3, radius: 4, time: 8 },
-  fire: { name: '소이 수류탄', role: '떨어진 자리가 6초 동안 불타요.', cooldown: 0, fuse: 3, radius: 3.2, time: 6, dps: 24, impact: true },
+  fire: { name: '소이 수류탄', role: '떨어진 자리가 6초 동안 불타요.', cooldown: 0, fuse: 3, radius: 3.2, time: 6, dps: 21, impact: true },
 };
 export const isThrow = (k) => typeof k === 'string' && Object.hasOwn(THROWS, k);
 export const THROW = { speed: 16, up: 3, delay: 0.18, gravity: 18, size: 0.1 };

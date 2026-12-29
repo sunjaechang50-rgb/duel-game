@@ -16,8 +16,8 @@ export const isHero = (id) => typeof id === 'string' && Object.hasOwn(HEROES, id
 export const SKILLS = {
   wire: { name: '와이어', role: '26m 안의 벽이나 지붕에 줄을 걸어요. 달리던 속도에 당기는 힘이 더해져 휘어 날아가고, 점프로 놓으면 그대로 날아가요. 맞으면 끊겨요.', cooldown: 14, windup: 0.2, min: 3, range: 26, pull: 40, top: 16, sag: 0.55, time: 2.2 },
   // 얼음 기둥 n개. w 폭, d 두께, h 높이, hp는 기둥 하나의 내구도
-  wall: { name: '얼음 장벽', role: '두꺼운 얼음 기둥 5개를 순식간에 세워요. 사람, 총알, 투척물을 모두 막고, 기둥마다 따로 부서져요.', cooldown: 18, windup: 0.15, n: 5, w: 1.05, d: 0.8, h: 2.8, hp: 130, time: 7, ahead: 2.2 },
-  dash: { name: '돌진', role: '잠깐 웅크렸다가 5m를 돌진하며 보호막을 25 채워요. 피해는 없지만, 부딪힌 상대는 느려지고 회복이 끊겨요.', cooldown: 12, windup: 0.18, dist: 5, speed: 22, slow: 1.2, shield: 25 },
+  wall: { name: '얼음 장벽', role: '두꺼운 얼음 기둥 5개를 순식간에 세워요. 사람, 총알, 투척물을 모두 막고, 기둥마다 따로 부서져요.', cooldown: 18, windup: 0.15, n: 5, w: 1.05, d: 0.8, h: 2.8, hp: 115, time: 7, ahead: 2.2 },
+  dash: { name: '돌진', role: '잠깐 웅크렸다가 5m를 돌진하며 보호막을 20 채워요. 피해는 없지만, 부딪힌 상대는 느려지고 회복이 끊겨요.', cooldown: 12, windup: 0.18, dist: 5, speed: 22, slow: 1.2, shield: 20 },
 };
 export const SLOWED = 0.55;                                      // 돌진에 맞았을 때의 속도 배율
 

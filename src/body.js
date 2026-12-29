@@ -1,4 +1,5 @@
 // 사람 모양 캐릭터. 뼈마다 덩어리 하나로 합쳐 그리고, 손과 발은 목표 지점에 닿도록 팔꿈치와 무릎을 계산해 굽힌다.
+import { PUNCH, punchPose } from './punch.js';
 import { reloadPose } from './reload.js';
 import { WEAPONS } from './weapons.js';
 import * as THREE from 'three';
@@ -90,7 +91,14 @@ function bend(top, low, a, b, l1, l2, pole) {
   aimBone(top, a, mid); aimBone(low, mid, end); return end;
 }
 
+// 내 화면의 두 팔(어깨부터 주먹까지). set(i, 손 자리, 뻗은 정도)
+export function createArms(id = 'swift') {
+  const g = new THREE.Group(), p = parts(id), S = v3(0, 0, 0), H = v3(0, 0, 0), pole = v3(0, 0, 0), K = 1.14;
+  const arm = [1, -1].map((d) => { const u = new THREE.Mesh(p.upper, shared), f = new THREE.Mesh(p.fore, shared); u.scale.setScalar(K); f.scale.setScalar(K * 1.06); g.add(u, f); return { d, u, f }; });
+  return { g, set(i, hand, drive) { const { d, u, f } = arm[i]; S.set(d * (0.21 - drive * 0.06), -0.36 + drive * 0.07, 0.06 - drive * 0.24); H.set(...hand); pole.set(d * 0.9, -1, 0.3); bend(u, f, S, H, 0.28 * K, 0.31 * K, pole); } };
+}
 // createGun(id, hands): models.js의 총 모양. look: 영웅 이름 또는 'plain', 'armed'(과녁)
+const dead0 = (r) => r.hp <= 0;
 export function createBody(createGun, look = null, applyReload = null) {
   const g = new THREE.Group(), upper = new THREE.Group(), pivot = new THREE.Group(), mat = bodyMaterial(), empty = new THREE.BufferGeometry();
   g.rotation.order = 'YXZ'; pivot.rotation.order = 'YXZ'; g.add(upper); upper.add(pivot);
@@ -116,15 +124,16 @@ export function createBody(createGun, look = null, applyReload = null) {
     const to = (key, v, rate = 12) => { s[key] += (v - s[key]) * Math.min(1, dt * rate); return s[key]; };
     const dead = r.hp <= 0, slide = to('slide', r.sliding && !dead ? 1 : 0, 14), low = to('crouch', r.h < 1.5 && !r.sliding ? 1 : 0, 14), climb = to('climb', r.climbing && !dead ? 1 : 0, 16), busy = to('busy', r.busy && !dead ? 1 : 0, 12), fall = to('fall', dead ? 1 : 0, 8);
     const run = to('run', s.speed > 6 && -s.mz > 4 && !r.sliding && !r.busy && !dead ? 1 : 0, 8), air = to('air', r.air && !r.climbing && !dead ? 1 : 0, 10);
-    s.draw = Math.max(0, s.draw - dt * 2.1); if ((r.punch || 0) !== s.hits) { s.hits = r.punch || 0; s.punch = 1; s.hand = 1 - s.hand; } s.punch = Math.max(0, s.punch - dt * 3.2); s.phase += s.speed * dt * (low > 0.5 ? 2.6 : 1.75);
+    s.draw = Math.max(0, s.draw - dt * 2.1); if ((r.punch || 0) !== s.hits) { s.hits = r.punch || 0; s.punch = 1; } s.punch = Math.max(0, s.punch - dt / PUNCH.end);
+    const boxing = r.w === 'fist' && !dead0(r) ? punchPose(Math.max(0, s.hits - 1), s.punch > 0 ? (1 - s.punch) * PUNCH.end : 9, 0.16) : null; s.phase += s.speed * dt * (low > 0.5 ? 2.6 : 1.75);
     g.position.set(r.x, r.y, r.z); g.rotation.y = r.yaw; g.rotation.x = fall * 1.45; g.position.y += fall * 0.12;
     const move = Math.min(1, s.speed / 3) * (1 - slide) * (1 - climb) * (1 - air), dir = s.speed > 0.3 ? 1 / s.speed : 0, mx = s.mx * dir, mz = s.mz * dir;
     const breathe = Math.sin(s.t * 1.8) * 0.004, hip = 0.93 - low * 0.49 - slide * 0.6 - fall * 0.1 - move * 0.035 + Math.abs(Math.cos(s.phase)) * 0.045 * move;
     const lean = to('lean', -0.05 - low * 0.42 + slide * 0.55 - run * 0.2 * -Math.min(0, mz) - climb * 0.12 + (move * 0.1 * mz), 12);
     b.pelvis.position.set(0, hip, 0); b.pelvis.rotation.set(lean * 0.4, Math.sin(s.phase) * 0.12 * move, 0);
-    upper.position.set(0, hip + 0.03, 0); upper.rotation.set(lean, 0, -mx * 0.07 * move);
+    upper.position.set(0, hip + 0.03, 0); upper.rotation.set(lean - (boxing ? Math.max(0, boxing.drive) * 0.24 : 0), boxing ? boxing.twist * 0.5 : 0, -mx * 0.07 * move);
     const twist = -0.35 * (1 - climb); b.chest.rotation.y = twist - Math.sin(s.phase) * 0.1 * run; b.chest.position.y = breathe;
-    b.head.position.set(0, 0.52, 0); b.head.rotation.set(Math.max(-0.7, Math.min(0.7, r.pitch * 0.7 - lean * 0.9)), 0, 0);
+    b.head.position.set(0, 0.52, 0); b.head.rotation.set(Math.max(-0.7, Math.min(0.7, r.pitch * 0.7 - lean * 0.9)), boxing ? -boxing.twist * 0.4 : 0, 0);
     // 총과 두 손
     pivot.position.set(0, 0.4 + breathe, 0);
     pivot.rotation.set(r.pitch - lean - run * 0.35, run * 0.55 + slide * 0.1, 0); pivot.updateMatrix();
@@ -141,7 +150,7 @@ export function createBody(createGun, look = null, applyReload = null) {
     side.forEach((d, i) => {
       if (gun) {
         const u = gun.userData, two = i === 0 ? pose?.right || [0, -0.11, 0.09] : pose?.left || u.support; T.set(...two).applyMatrix4(gun.matrix); if (i) T.lerp(T2.set(-0.14, -0.12, -0.26), 1 - ease); T.applyMatrix4(pivot.matrix);
-      } else { const jab = s.hand === i ? Math.sin(Math.min(1, (1 - s.punch) * 1.6) * Math.PI) * (s.punch > 0 ? 1 : 0) : 0; T.set(d * (0.12 - jab * 0.09), (r.w ? 0.06 : -0.1) + jab * 0.04, -0.3 - jab * 0.3).applyMatrix4(pivot.matrix); }
+      } else if (boxing) { const q = boxing.hands[i]; T.set(q[0], q[1] + 0.2, q[2] * 1.05).applyMatrix4(pivot.matrix); } else T.set(d * 0.12, -0.1, -0.3).applyMatrix4(pivot.matrix);
       if (climb > 0.01) { const w = Math.sin(s.t * 11 + i * Math.PI); T2.set(d * 0.17, r.mantling ? 0.1 : 0.72 + w * 0.16, -0.3 - Math.max(0, w) * 0.04); T.lerp(T2, climb); }
       if (busy > 0.01) { const a = s.t * 6; T2.set(i ? -0.05 + Math.sin(a) * 0.05 : 0.1, i ? 0.25 + Math.cos(a) * 0.05 : 0.2, -0.31); T.lerp(T2, busy); }
       J.set(d * 0.187 * Math.cos(twist), 0.425 + breathe, d * 0.187 * -Math.sin(twist)); pole.set(d * 0.55, -1, 0.35);

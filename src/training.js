@@ -34,7 +34,7 @@ export const targets = [
   { x: 2, y: 0, z: -21, move: { axis: 'x', range: 3, speed: 0.9 }, armed: true },
 ];
 export const stations = [
-  { kind: 'cell', x: -3, y: 0, z: 20 }, { kind: 'bandage', x: 3, y: 0, z: 20 }, { kind: 'ammo', x: -12.4, y: 0, z: 17.5 }, { kind: 'ammo', x: 0, y: 0, z: 14 },
+  { kind: 'cell', x: -3, y: 0, z: 20 }, { kind: 'mid', x: -6, y: 0, z: 20 }, { kind: 'bandage', x: 3, y: 0, z: 20 }, { kind: 'ammo', x: -12.4, y: 0, z: 17.5 }, { kind: 'ammo', x: 0, y: 0, z: 14 },
   { kind: 'cell', x: -4.8, y: 0, z: -1 }, { kind: 'bandage', x: 4.8, y: 0, z: -4 },
 ];
 export const signs = [

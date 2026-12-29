@@ -69,7 +69,7 @@ export function createBot({ world, hero = 'rush', level = 'normal', side = 1, sa
     else if (m.t === 'b') { const b = env.barriers().find((q) => q.id === m.id); if (b?.mine === false) rs.skillHits += m.d; }
   }
   function gain(kind) {
-    if (kind === 'core') v.shield = V.over; else if (kind === 'ammo') for (const g of guns) g.reserve = Math.min(g.w.reserve, g.reserve + g.w.mag * 2);
+    if (kind === 'core') v.shield = V.over; else if (kind === 'mid') v.shield = Math.max(v.shield, Math.min(V.shield, v.shield + ITEMS.mid.amount)); else if (kind === 'ammo') for (const g of guns) g.reserve = Math.min(g.w.reserve, g.reserve + g.w.mag * 2);
     else if (ITEMS[kind]) bag[kind] = Math.min(RULES.carry, bag[kind] + 1);
   }
   // 던진 장비가 터졌다
@@ -89,8 +89,8 @@ export function createBot({ world, hero = 'rush', level = 'normal', side = 1, sa
     const from = foe && [foe.x, foe.y + 1.6, foe.z], r = zoneRadius(match.el, world.reach) - 1;
     return spot((q) => { const d = dist(q); if (d < 2 || d > 13 || Math.hypot(q.x, q.z) > r || !from) return Infinity; return clear(from, [q.x, q.y + 1.1, q.z]) ? Infinity : d + Math.abs(q.y - p.y) * 2 - Math.hypot(q.x - foe.x, q.z - foe.z) * 0.3; }, 40);
   }
-  const wounded = () => (v.hp < 70 && bag.bandage > 0) || (v.shield < 55 && bag.cell > 0);
-  function heal() { if (now < healAfter) return false; const kind = v.hp < 70 && bag.bandage && (v.hp < 45 || v.shield >= 55 || !bag.cell) ? 'bandage' : 'cell'; return useItem(bag, kind, v) === 'start'; }
+  const wounded = () => (v.hp < 72 && bag.bandage > 0) || (v.shield <= 50 && bag.cell > 0);
+  function heal() { if (now < healAfter) return false; const kind = v.hp < 72 && bag.bandage && (v.shield > 50 || !bag.cell) ? 'bandage' : 'cell'; return useItem(bag, kind, v) === 'start'; }
   function cast() {
     if (startSkill(skill, p, eye(), solids) !== 'ok') return false;
     bag.using = null; rs.skill++; cut = false;
@@ -105,7 +105,7 @@ export function createBot({ world, hero = 'rush', level = 'normal', side = 1, sa
     if (visible) notice(foe, 0, foe.using); else if (alive) {
       if (foe.using && d < 26) notice(foe, 2, true); else if (foe.loud && d < 22 && (!mem || now - mem.t > 0.6)) notice(foe, 3.5);
     }
-    const r = zoneRadius(match.el, world.reach), me = Math.hypot(p.x, p.z), low = v.hp < 50 || v.shield < 25, want = RANGE[gun.w.id];
+    const r = zoneRadius(match.el, world.reach), me = Math.hypot(p.x, p.z), low = v.hp < 50 || v.shield < 20, want = RANGE[gun.w.id];
     // 구역 안으로
     if (me > r - 1.2) { const k = Math.max(0, r * 0.4) / (me || 1); bag.using = null; setGoal({ x: p.x * k, y: p.y, z: p.z * k }, 'zone'); return; }
     if (bag.using) { path = []; if (visible && d < 9 && bag.left > 0.9 && (d < 6 || rand() < 0.1)) bag.using = null; return; }
@@ -123,7 +123,7 @@ export function createBot({ world, hero = 'rush', level = 'normal', side = 1, sa
     // 회복하는 상대를 끊으러 간다
     if (skill.kind === 'dash' && visible && skill.cd === 0 && !skill.phase && d > 2 && d < 6 && Math.abs(foe.y - p.y) < 0.8 && Math.abs(wrap(yawTo(foe.x, foe.z) - p.yaw)) < 0.2 && rand() < L.skill * (foe.using ? 1 : 0.25)) { cast(); return; }
     const core = env.items().find((q) => q.kind === 'core');
-    if (core && v.shield < 130 && (!visible || dist(core) < 5)) { setGoal(core, 'core'); return; }
+    if (core && v.shield < 90 && (!visible || dist(core) < 5)) { setGoal(core, 'core'); return; }
     if (visible) {
       if (d > want[1] || foe.using) setGoal(foe, 'chase'); else if (goal?.kind !== 'flank' || !path.length) {
         path = []; goal = null;
@@ -135,7 +135,7 @@ export function createBot({ world, hero = 'rush', level = 'normal', side = 1, sa
       setGoal(mem, 'hunt'); if (dist(mem) < 2.5 && now - mem.t > 1) mem = null; return;
     }
     if (alive && now - Math.max(mem?.t ?? 0, sought) > 9) { sought = now; notice(foe, 7); }       // 오래 조용하면 상대가 있을 만한 곳을 뒤진다
-    const need = env.items().filter((q) => q.kind !== 'core' && (bag[q.kind] ?? 0) < 2 && (q.kind !== 'ammo' || gun.reserve < gun.w.mag)).sort((a, b) => dist(a) - dist(b))[0];
+    const need = env.items().filter((q) => q.kind !== 'core' && (q.kind === 'mid' ? v.shield <= 50 : (bag[q.kind] ?? 0) < 2) && (q.kind !== 'ammo' || gun.reserve < gun.w.mag)).sort((a, b) => dist(a) - dist(b))[0];
     if (need && dist(need) < 14) { setGoal(need, 'item'); return; }
     if (!path.length || goal?.kind !== 'roam') setGoal(spot((q) => (Math.hypot(q.x, q.z) > Math.min(r - 1, world.reach * 0.6) || dist(q) < 6 ? Infinity : rand() * 10 - q.y)), 'roam');
   }
@@ -234,7 +234,7 @@ export function createBot({ world, hero = 'rush', level = 'normal', side = 1, sa
       scale: gun.w.move * s.scale * (slowed > 0 ? SLOWED : 1) * (1 - 0.35 * gas) * (inj.leg > 0 ? INJURY.leg.slow : 1), force: s.force, rope: s.rope }, solids, dt);
     if (alive) {
       const done = stepBag(bag, v, dt); if (done) { rs.healed += ITEMS[done].amount; if (done === 'bandage') Object.assign(inj, createInjury()); }
-      bag.ammo = guns.every((g) => g.reserve >= g.w.reserve) ? RULES.carry : 0;
+      bag.mid = v.shield >= V.shield ? RULES.carry : 0; bag.ammo = guns.every((g) => g.reserve >= g.w.reserve) ? RULES.carry : 0;
       const near = on && nearItem({ list: env.items() }, bag, p); if (near && now - (asked.get(near.id) ?? -9) > 1) { asked.set(near.id, now); say({ t: 'p', id: near.id }); }
     }
     if ((send -= dt) <= 0) { send += 1 / 30; say(packState(++seq, now * 1000, p, v, life, 0, true, bag.using, gun.w.id, { hero, round, again: true, phase: skill.phase, anchor: skill.anchor, loading: gun.reloading > 0, hurt: (inj.arm > 0 ? 1 : 0) | (inj.leg > 0 ? 2 : 0) })); }

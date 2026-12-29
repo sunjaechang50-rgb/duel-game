@@ -10,9 +10,9 @@ import { WEAPONS, createGun, damageAt, spreadOf, startReload, stepGun } from '..
 import { THROWS, blastDamage, createThrown, createZone, flashAmount, inZone, smokeBlocks, stepThrown } from '../src/throwables.js';
 import { aimAssist } from '../src/touch.js';
 
-// 200을 깎는 데 걸리는 시간. 모두 맞았다고 본다.
+// 보호막과 체력을 모두(175) 깎는 데 걸리는 시간. 모두 맞았다고 본다.
 const GUNS = Object.values(WEAPONS).filter((w) => !w.melee);
-const ttk = (w, dist, head = false) => (Math.ceil(200 / (damageAt(w, head ? 'head' : 'torso', dist) * w.pellets) - 1e-9) - 1) * w.interval;
+const ttk = (w, dist, head = false) => (Math.ceil(175 / (damageAt(w, head ? 'head' : 'torso', dist) * w.pellets) - 1e-9) - 1) * w.interval;
 test('가까운 거리 처치 시간이 서로 비슷하고 거리마다 강한 무기가 다르다', () => {
   for (const w of GUNS) { const t = ttk(w, 5); console.log(w.name, '5m', t.toFixed(2), '20m', ttk(w, 20).toFixed(2), '40m', ttk(w, 40).toFixed(2), '머리', ttk(w, 5, true).toFixed(2)); assert(t >= 1 && t <= 1.7 && ttk(w, 5, true) >= 0.999, `${w.id} ${t} ${ttk(w, 5, true)}`); }
   const best = (d, ids) => ids.sort((a, b) => ttk(WEAPONS[a], d) - ttk(WEAPONS[b], d))[0];
@@ -67,6 +67,9 @@ test('수류탄, 섬광탄, 연막탄, 불의 범위와 엄폐', () => {
 test('조준 보조는 가까운 상대 쪽으로만 끌고 벽 뒤는 돕지 않는다', () => {
   const [t] = createTargets([{ x: 14, y: 0, z: 15 }]), e = [14, 1.62, 25];
   const a = aimAssist(e, 0.05, 0, [t], solids, [], DT); assert(a.slow < 1 && a.yaw < 0);
+  // 위아래로는 끌지 않고, 발이나 머리를 보고 있어도 가로로 돕는다. 머리 위나 땅을 보면 돕지 않는다
+  for (const p of [-0.13, 0, 0.02]) { const q = aimAssist(e, 0.05, p, [t], solids, [], DT); assert(q.yaw < 0 && !q.pitch, `${p}`); assert(Math.abs(q.yaw - a.yaw) < 1e-9, '높이와 상관없이 같은 힘'); }
+  assert.equal(aimAssist(e, 0.05, 0.3, [t], solids, [], DT).slow, 1); assert.equal(aimAssist(e, 0.05, -0.4, [t], solids, [], DT).slow, 1);
   assert.equal(aimAssist(e, 0.6, 0, [t], solids, [], DT).slow, 1);
   const [h] = createTargets([{ x: 0, y: 0, z: 16 }]); assert.equal(aimAssist([0, 1.6, 24], 0, 0, [h], solids, [], DT).slow, 1);
 });

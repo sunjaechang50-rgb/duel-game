@@ -2,6 +2,7 @@ import { MAPS, isMap } from './maps.js';
 import { ACTIONS, applyLayout, bind, cleanKeys, cleanLayout, createEditor, defaultKeys, keyName } from './controls.js';
 import * as training from './training.js';
 import { DT, P, solidsOf, createPlayer, shove, stepPlayer, eyeY } from './physics.js';
+import { PUNCH, punchPose } from './punch.js';
 import { createTargets, punch, scatter, stepBullet, stepReturnFire, stepTarget, trace, RETURN_FIRE } from './combat.js';
 import { HOLSTER, WEAPONS, createGun, damageAt, isWeapon, recoilOf, spreadOf, startReload, stepGun } from './weapons.js';
 import { THROW, THROWS, blastDamage, blastIce, createThrown, createZone, flashAmount, hasZone, inZone, isThrow, smokeBlocks, stepThrown } from './throwables.js';
@@ -191,7 +192,7 @@ function look(dx, dy, rate) {
 // ── 터치 ──
 let assistSlow = 1, touching = 0;
 const touch = createTouch($('touch'), {
-  look(dx, dy) { if (playing) { touching = 0.4; look(dx, dy, 0.0052 * assistSlow); } },
+  look(dx, dy) { if (playing) { touching = 0.4; look(dx * assistSlow, dy, 0.0052); } },
   down(b) {
     if (!playing) return;
     if (b === 'fire') { mouse.fire = true; freshShot = 0.15; }
@@ -461,7 +462,8 @@ function sync(dt) {
   }
 }
 function gain(kind) {
-  if (kind === 'core') { vitals.shield = V.over; sfx.core(); toast('강화 셀! 보호막이 150이 됐어요'); return; }
+  if (kind === 'core') { vitals.shield = V.over; sfx.core(); toast('강화 셀! 보호막이 100이 됐어요'); return; }
+  if (kind === 'mid') { const n = Math.min(ITEMS.mid.amount, V.shield - vitals.shield); if (n > 0) { vitals.shield += n; rs.healed += n; } sfx.core(); toast(`중형 보호막 +${Math.max(0, Math.round(n))}`); return; }
   if (kind === 'ammo') {
     for (const g of guns) g.reserve = Math.min(g.w.reserve, g.reserve + g.w.mag * 2);
     sfx.reload(0.5); toast('탄약을 채웠어요'); return;
@@ -483,10 +485,12 @@ function use(kind) {
   else if (vitals.hp > 0 && r === 'none') { sfx.no(); toast(`${it.name}이 없어요`.replace('붕대이', '붕대가')); }
   else if (r === 'full') { sfx.no(); toast(kind === 'cell' ? '보호막이 가득 차 있어요' : '체력이 가득 차 있어요'); }
 }
+function breakMine() { const el = $('broke'); el.classList.remove('on'); void el.getBoundingClientRect(); el.classList.add('on'); }
 function takeHit(amount, from) {
   const r = damage(vitals, amount);
   if (!r) return;
   hurt = 1; hurtFrom = from; cut = true;
+  if (r.broke) breakMine();
   if (r.down) { stats.deaths++; rs.lost = !!bag.using; bag.using = null; mouse.aim = false; sfx.dead(); }
   else if (r.broke) sfx.shieldBreak();
   else if (r.toHp) sfx.hurt(); else sfx.hurtShield();
@@ -571,6 +575,8 @@ function heard(q, range, play, least = 0) {
 }
 function listen(dt) {
   const r = remote, e = ears;
+  if (r.ready && r.round === e.round && r.life === e.life && e.shield > 0 && r.shield === 0) { view.guard(r, null, true); heard(r, 40, () => sfx.shieldBreak(), 0.5); }     // 상대의 보호막이 깨졌다
+  Object.assign(e, { shield: r.shield, round: r.round, life: r.life });
   if (!r.ready || r.hp <= 0) return;
   if (!r.air && !r.sliding && !r.low && r.speed > 2) { e.step += r.speed * dt; if (e.step > 2.7) { e.step = 0; const loud = r.speed > 5.5; heard(r, loud ? 28 : 12, () => sfx.footstep(loud)); } }
   if (r.sliding && !e.slide) heard(r, 28, () => sfx.slide());
@@ -580,14 +586,14 @@ function listen(dt) {
   if (r.wind && !e.wind) heard(r, 36, () => (r.hero === 'rush' ? sfx.charge() : r.hero === 'swift' ? sfx.wire() : null));
   if (r.go && !e.go) heard(r, 36, () => (r.hero === 'rush' ? sfx.dash() : sfx.pull()));
   if (r.using !== e.using) { e.heal = e.time = 0; }
-  if (r.using) { e.time += dt; if ((e.heal -= dt) <= 0) { e.heal = 0.42; heard(r, 34, () => sfx.heal(r.using, Math.min(1, e.time / 3))); } }
+  if (r.using) { e.time += dt; if ((e.heal -= dt) <= 0) { e.heal = 0.42; heard(r, 34, () => sfx.heal(r.using, Math.min(1, e.time / ITEMS[r.using].time))); } }
   Object.assign(e, { slide: r.sliding, climb: r.climbing, wind: r.wind, go: r.go, w: r.w, using: r.using, loading: r.loading });
 }
 
 // ── 무기 ──
 let skillRound = 0, lowering = 0, shownGun = 'ar';
 const hold = { p: [0, 0, 0], r: [0, 0, 0] };                       // 장전 동작으로 움직인 총의 자리
-const jab = { t: 9, hand: 0 };                                    // 주먹을 뻗은 뒤 지난 시간과 뻗은 손
+const jab = { t: 9, n: -1, hit: 0, lunge: 0, dir: [0, 0] };          // 주먹을 뻗은 뒤 지난 시간, 몇 번째인지, 맞혔는지, 파고드는 시간과 방향
 function equipLoadout() {
   const q = loadout();
   guns = [createGun(WEAPONS[q.primary]), createGun(WEAPONS[q.secondary]), createGun(WEAPONS.fist)]; gun = guns[0]; gun.cd = gun.w.equip; lowering = 0; jab.t = 9; shownGun = gun.w.id;
@@ -688,11 +694,17 @@ function fire() {
   recoil += k.up * 0.6; kick = 1;
   view.flash.visible = true; view.flash.rotation.z = Math.random() * 3; view.flash.scale.setScalar((0.6 + Math.random() * 0.6) * (1 - 0.6 * aim));
 }
+// 가까운 상대를 향해 주먹과 함께 파고든다
+function lunge() {
+  const fx = -Math.sin(player.yaw), fz = -Math.cos(player.yaw); let to = null, near = 4;
+  for (const f of foes()) { const x = f.x - player.x, z = f.z - player.z, d = Math.hypot(x, z); if (f.hp > 0 && d < near && Math.abs(f.y - player.y) < 1.4 && (x * fx + z * fz) / (d || 1) > 0.86) { near = d; to = [x / d, z / d]; } }
+  if (to && near > 1.25) Object.assign(jab, { lunge: Math.min(0.17, (near - 1.15) / 10), dir: to });
+}
 function strike() {
   const w = gun.w, r = punch(eye(), player.yaw, player.pitch, w.reach, foes(), world.solids);
-  if (r.barrier) { wallHits.set(r.barrier, (wallHits.get(r.barrier) || 0) + w.body); view.burst(r.point, r.normal, 0xc9efff, 5); sfx.punch(); return; }
-  if (r.target) { sfx.punch(); land(w, r, { hit: false, head: false }); if (r.target !== remote) r.target.stun = Math.max(r.target.stun, 0.6); }
-  else if (r.wall) { sfx.punch(); view.burst(r.point, r.normal, 0xd9c9a8, 3); }
+  if (r.barrier) { wallHits.set(r.barrier, (wallHits.get(r.barrier) || 0) + w.body); view.burst(r.point, r.normal, 0xc9efff, 5); sfx.punch(); jab.hit = 1; view.slam(r.point, 0xd8f3ff); return; }
+  if (r.target) { sfx.punch(); jab.hit = 1; view.slam(r.point); view.burst(r.point, r.dir.map((v) => -v * 0.4), 0xfff0c8, 10); land(w, r, { hit: false, head: false }); if (r.target !== remote) r.target.stun = Math.max(r.target.stun, 0.6); }
+  else if (r.wall) { sfx.punch(); jab.hit = 0.5; view.slam(r.point, 0xd9c9a8); view.burst(r.point, r.normal, 0xd9c9a8, 3); }
 }
 // 총알 하나가 닿았다. 산탄처럼 여러 발이 한꺼번에 맞으면 틱 끝에서 합쳐서 처리한다.
 function land(w, r, shot) {
@@ -714,10 +726,10 @@ function wound(target, dmg, part, point, dir = [0, 0, 0], parts = 0) {
   if (!result) return;
   if (target === remote) tell({ t: 'h', d: dmg, life: remote.life, w: gun.w.id, p: parts });
   target.flash = 0.09;
-  if (target === remote || target.spot.armed) vitals.calm = 0;                 // 공격하는 것도 교전으로 친다
+  if (result.toShield > 0) view.guard(target, point, result.broke && target !== remote);          // 상대의 보호막이 깨지는 효과는 상대가 알려 온 값으로 낸다(listen)
   view.burst(point, dir.map((v) => -v * 0.5), result.toShield ? 0x5fd0ff : head ? 0xffc23d : 0xffffff, 6);
   const { down } = result;
-  if (down) { stats.downs++; if (challenge.left > 0) challenge.downs++; sfx.down(); } else if (result.broke) sfx.shieldBreak(); else if (head) sfx.head(); else sfx.hit();
+  if (down) { stats.downs++; if (challenge.left > 0) challenge.downs++; sfx.down(); } else if (result.broke && target !== remote) sfx.shieldBreak(); else if (head) sfx.head(); else if (result.toShield) sfx.shieldHit(); else sfx.hit();
   marker(down, head); number(Math.round(dmg), head, point, result.toShield > 0, { arm: '팔', leg: '다리' }[part]);
 }
 function marker(down, head) { hitTimer = down ? 0.28 : 0.13; $('hit').className = down ? 'down' : head ? 'head' : ''; }
@@ -745,7 +757,7 @@ function tick(dt) {
   if (alive && touchMode && settings.assist) {
     const a = aimAssist(eye(), player.yaw, player.pitch, foes(), world.solids, zones, dt);
     assistSlow = a.slow;
-    if (touching > 0 || mouse.fire || touch.stick.active) { player.yaw += a.yaw; player.pitch += a.pitch; }
+    if (touching > 0 || mouse.fire || touch.stick.active) { player.yaw += a.yaw; }
   }
   // 달리기를 켜 두면 스틱을 조금만 밀어도 그 방향으로 전력으로 달리고, 놓으면 멈춘다. 끄면 민 만큼만 걷는다.
   const st = touch.stick, tilt = Math.hypot(st.x, st.y), stick = !alive || tilt < 0.12 ? 0 : settings.run ? 1 / tilt : 0.6;
@@ -753,11 +765,11 @@ function tick(dt) {
   const len = Math.hypot(fwd, sideways), pace = len ? (settings.run ? 1 : 0.6) / len : 0;
   fwd = fwd * pace + st.y * stick; sideways = sideways * pace + st.x * stick;
   if (still) { fwd = sideways = 0; pressed.jump = pressed.low = false; }
-  const cast = stepSkills(dt);
+  const cast = stepSkills(dt); jab.lunge = alive && gun.w.melee ? Math.max(0, jab.lunge - dt) : 0;
   if (touchLow && !player.sliding && player.slideCd > 0.6) touchLow = false;       // 터치 슬라이딩은 끝나면 저절로 일어선다
   stepPlayer(player, {
     fwd, side: sideways,
-    scale: gun.w.move * (1 - 0.35 * gas) * cast.scale * (slowed > 0 ? SLOWED : 1) * (inj.leg > 0 ? INJURY.leg.slow : 1), auto: touchMode, noSlide: inj.leg > 0, force: cast.force, rope: cast.rope,
+    scale: gun.w.move * (1 - 0.35 * gas) * cast.scale * (slowed > 0 ? SLOWED : 1) * (inj.leg > 0 ? INJURY.leg.slow : 1), auto: touchMode, noSlide: inj.leg > 0, force: cast.force || (jab.lunge > 0 && !cast.rope ? [jab.dir[0] * 10, null, jab.dir[1] * 10] : null), rope: cast.rope,
     jump: alive && pressed.jump, low: !alive || held.has('low') || touchLow, lowPress: alive && pressed.low, aim: aiming || !!bag.using,
   }, world.solids, dt);
   pressed.jump = pressed.low = false;
@@ -785,7 +797,7 @@ function tick(dt) {
   // 터치에서는 버튼을 누르고 있으면 단발 총도 간격에 맞춰 계속 나간다.
   const loadedTo = gun.reloading > 0 ? 1 - gun.reloading / gun.w.reload : 0;
   const ev = stepGun(gun, canFire && mouse.fire, dt, canFire && (freshShot > 0 || (touchMode && mouse.fire)));
-  if (ev === 'shot') { freshShot = 0; if (gun.w.melee) { Object.assign(jab, { t: 0, hand: 1 - jab.hand }); sinceShot = 0; sfx.whoosh(); if (mode === 'duel') tell({ t: 'f', w: 'fist', d: [] }); } else fire(); }
+  if (ev === 'shot') { freshShot = 0; if (gun.w.melee) { Object.assign(jab, { t: 0, n: jab.n + 1, hit: 0 }); lunge(); sinceShot = 0; sfx.whoosh(); if (mode === 'duel') tell({ t: 'f', w: 'fist', d: [] }); } else fire(); }
   if (jab.t < 5) { const before = jab.t; jab.t += dt; if (alive && gun.w.melee && before < gun.w.windup && jab.t >= gun.w.windup) strike(); }
   if (gun.reloading > 0) { const k = 1 - gun.reloading / gun.w.reload; for (const [t, kind] of reloadSounds(gun.w.id)) if (loadedTo < t && k >= t) sfx.part(kind); }
   if (ev === 'shell' || (ev === 'reloaded' && gun.w.shell)) sfx.shell();
@@ -806,8 +818,8 @@ function tick(dt) {
   if (bag.using && (healTick -= dt) <= 0) { healTick = 0.42; sfx.heal(bag.using, 1 - bag.left / ITEMS[bag.using].time); } else if (!bag.using) healTick = 0;
   if (done) { rs.healed += ITEMS[done].amount; if (done === 'bandage') inj = createInjury(); sfx.healed(); toast(done === 'cell' ? `보호막 +${ITEMS.cell.amount}` : `체력 +${ITEMS.bandage.amount}`); }
   if (world.stations) stepStations(field, world.stations, dt);
-  else if ((mode !== 'duel' || isHost) && fighting()) { stepField(field, world.items, dt); if (stepCore(field, { x: 0, y: world.core, z: 0 }, M.core, M.coreAgain, dt) && mode !== 'duel') toast('중앙에 강화 셀이 나왔어요'); }
-  bag.ammo = ammoFull() ? RULES.carry : 0;                     // 가득 차 있으면 탄약 상자를 줍지 않는다
+  else if ((mode !== 'duel' || isHost) && fighting()) { stepField(field, world.items, dt, mode === 'duel' ? ['mid'] : ['mid', 'mid', 'ammo']); if (stepCore(field, { x: 0, y: world.core, z: 0 }, M.core, M.coreAgain, dt) && mode !== 'duel') toast('중앙에 강화 셀이 나왔어요'); }
+  bag.mid = vitals.shield >= V.shield ? RULES.carry : 0; bag.ammo = ammoFull() ? RULES.carry : 0;                     // 가득 차 있으면 보호막과 탄약 상자를 줍지 않는다
   const near = alive && nearItem(field, bag, player);
   if (near && mode === 'duel' && !isHost) {
     const now = clock();
@@ -843,7 +855,9 @@ function draw(alpha, dt, time) {
     const [r, h] = world.orbit; cam.position.set(Math.sin(a) * r * 0.8, h, Math.cos(a) * r); cam.lookAt(0, 1, 0);
   }
   const wide = Math.tan((settings.fov * Math.PI) / 360), zoomed = (Math.atan(wide / gun.w.zoom) * 360) / Math.PI;
-  view.setFov(settings.fov + (zoomed - settings.fov) * aim + (skill.phase === 'go' ? 12 : player.sliding ? 7 * (1 - aim) : sprint * 4));
+  const box = gun.w.melee && shownGun === 'fist' ? punchPose(Math.max(0, jab.n), jab.t, gun.w.windup, jab.hit) : null;
+  if (box && started && vitals.hp > 0) { cam.rotation.x += box.cam[0]; cam.rotation.y += box.cam[1]; cam.rotation.z += box.cam[2]; }
+  view.setFov(settings.fov + (box ? Math.max(0, box.drive) * 6 : 0) + (zoomed - settings.fov) * aim + (skill.phase === 'go' ? 12 : player.sliding ? 7 * (1 - aim) : sprint * 4));
 
   kick *= Math.exp(-16 * dt);
   if (kick < 0.55) view.flash.visible = false;
@@ -861,7 +875,14 @@ function draw(alpha, dt, time) {
   const rack = Math.max(pulse(e, 0.55, 0.9), pumped < 1 ? pulse(pumped, 0.1, 0.95) : 0), step = Math.sin(bob * (1 + sprint * 0.15));
   g.position.set(0.2 * hip + Math.cos(bob) * (0.008 + sprint * 0.02) * hip - sprint * 0.05, -0.19 * hip - u.sightY * 0.8 * aim + Math.abs(step) * (0.01 + sprint * 0.018) * hip - Math.max(lowered, climb, down) * 0.34 - sprint * 0.035 - dip * 0.05, -0.46 + 0.08 * aim + kick * 0.045 + rack * 0.012 + down * (u.small ? 0.05 : 0.16));
   g.rotation.set(kick * 0.05 * hip - down * 1.1 + sway - sprint * 0.18 + rack * 0.05 - dip * 0.06, 0.03 * hip + down * 0.7 + sprint * 0.62, down * 0.5 - rack * 0.16 + (player.sliding ? 0.25 * hip : 0));
-  if (u.arms) u.arms.forEach((a, i) => { const k = jab.hand === i && jab.t < 0.42 ? Math.sin(Math.min(1, jab.t < gun.w.windup ? (jab.t / gun.w.windup) * 0.5 : 0.5 + (jab.t - gun.w.windup) / 0.58) * Math.PI) : 0; a.position.set((i ? 1 : -1) * k * 0.09, k * 0.05 + Math.sin(bob + i * 3) * 0.004, -k * 0.34); a.rotation.set(k * 0.35, (i ? -1 : 1) * k * 0.3, 0); });
+  // 맨손: 어깨까지 보이는 두 팔을 화면 기준으로 움직인다
+  if (u.arms) {
+    const q = punchPose(Math.max(0, jab.n), jab.t, gun.w.windup || 0.16, jab.hit), sink = Math.max(lowered, climb, down) * 0.42 + sprint * 0.05, calm = 1 - Math.min(1, Math.abs(q.drive));
+    g.position.set(Math.cos(bob) * (0.006 + sprint * 0.02), -sink + Math.abs(step) * (0.008 + sprint * 0.02) - dip * 0.05, 0); g.rotation.set(-down * 0.5, 0, 0);
+    q.hands.forEach((h, i) => u.arms.set(i, [h[0], h[1] + Math.sin(bob + i * Math.PI) * (0.008 + sprint * 0.05) * calm + Math.sin(time * 2.2 + i) * 0.004, h[2] + Math.cos(bob + i * Math.PI) * sprint * 0.07 * calm], i === q.hand ? Math.max(0, q.drive) : 0));
+    const n = Math.max(0, jab.n) % PUNCH.kinds, w = gun.w.windup || 0.16, on = pulse(jab.t, w * 0.55, w + 0.12) * (n ? 1 : 0); u.swoosh.material.opacity = on * 0.38; u.swoosh.visible = on > 0;
+    if (on) { const k = (jab.t - w * 0.55) / (w * 0.45 + 0.12); if (n === 1) { u.swoosh.position.set(0.05, -0.1, -0.42); u.swoosh.rotation.set(-1.25, 0, 2.9 - k * 2.2); } else { u.swoosh.position.set(-0.02, -0.12, -0.55); u.swoosh.rotation.set(0, 1.25, -1.9 + k * 1.7); } }
+  }
   g.position.x += hold.p[0]; g.position.y += hold.p[1]; g.position.z += hold.p[2]; g.rotation.x += hold.r[0]; g.rotation.y += hold.r[1]; g.rotation.z += hold.r[2];
   applyReload(g, pose);
   const back = Math.max(rack, gun.w.pellets > 1 && gun.cd > 0 && e >= 1 ? pulse(1 - gun.cd / gun.w.interval, 0.25, 0.7) : 0, kick * 0.6);
@@ -903,7 +924,6 @@ function hud(dt) {
   $('shield').style.transform = `scaleX(${Math.min(1, vitals.shield / V.shield)})`; $('vitals').classList.toggle('over', vitals.shield > V.shield);
   $('hp').style.transform = `scaleX(${vitals.hp / V.hp})`;
   text('shield-n', String(Math.ceil(vitals.shield))); text('hp-n', String(Math.ceil(vitals.hp)));
-  $('vitals').classList.toggle('charging', vitals.hp > 0 && vitals.calm >= V.regenDelay && vitals.shield < V.shield);
   $('vitals').classList.toggle('weak', vitals.hp <= 35);
   for (const k of ['cell', 'bandage']) { text(`${k}-n`, String(bag[k])); $(`${k}-slot`).classList.toggle('none', !bag[k]); }
   $('using').hidden = !bag.using;

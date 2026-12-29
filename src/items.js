@@ -1,25 +1,26 @@
 import { V } from './vitals.js';
 
 export const ITEMS = {
-  cell: { name: '에너지 셀', stat: 'shield', amount: 50, time: 3 },
-  bandage: { name: '붕대', stat: 'hp', amount: 40, time: 3 },
+  cell: { name: '에너지 셀', stat: 'shield', amount: 25, time: 1.5 },
+  bandage: { name: '붕대', stat: 'hp', amount: 25, time: 4.5 },
+  mid: { name: '중형 보호막', stat: 'shield', amount: 50 },      // 맵 곳곳에 무작위로 나온다. 닿는 즉시 보호막이 찬다
   ammo: { name: '탄약 상자' },                       // 닿는 즉시 예비 탄약을 채운다
-  core: { name: '강화 셀' },                         // 맵 중앙에 나온다. 닿는 즉시 보호막이 150이 된다
+  core: { name: '강화 셀' },                         // 맵 중앙에 나온다. 닿는 즉시 보호막이 100이 된다
 };
-export const RULES = { every: 10, first: 3, maxPairs: 4, carry: 4, start: 2, reach: 1.1 };
+export const RULES = { every: 12, first: 4, maxPairs: 3, carry: 4, start: 2, reach: 1.1 };
 
-export const createBag = () => ({ cell: RULES.start, bandage: RULES.start, ammo: 0, core: 0, using: null, left: 0 });
+export const createBag = () => ({ cell: RULES.start, bandage: RULES.start, mid: 0, ammo: 0, core: 0, using: null, left: 0 });
 export const createField = () => ({ timer: RULES.first, list: [], nextId: 1, core: null });
 
-// 무작위 자리에 무작위 아이템을 놓는다. 반대편 대칭 자리에도 같은 것을 놓아 두 사람에게 공평하다.
-export function stepField(f, spots, dt, rand = Math.random) {
+// 무작위 자리에 아이템을 놓는다. 대결에서는 중형 보호막만 나온다. 반대편 대칭 자리에도 같은 것을 놓아 두 사람에게 공평하다.
+export function stepField(f, spots, dt, kinds = ['mid'], rand = Math.random) {
   f.timer -= dt;
   if (f.timer > 0) return;
   f.timer += RULES.every;
   const free = spots.map((_, i) => i).filter((i) => !f.list.some((q) => q.spot === i));
   if (!free.length || spots.length - free.length >= RULES.maxPairs) return;
   const spot = free[Math.floor(rand() * free.length)];
-  const kinds = ['cell', 'bandage', 'ammo'], kind = kinds[Math.floor(rand() * kinds.length)], s = spots[spot];
+  const kind = kinds[Math.floor(rand() * kinds.length)], s = spots[spot];
   for (const m of [1, -1]) f.list.push({ id: f.nextId++, spot, kind, x: s.x * m, y: s.y, z: s.z * m });
 }
 

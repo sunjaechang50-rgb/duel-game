@@ -1,7 +1,7 @@
 // 총 모양. 상자와 원통 몇 개로 만들고, 내 손의 총과 상대가 든 총에 같이 쓴다.
 import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
-import { aimArm, armMesh } from './body.js';
+import { aimArm, armMesh, createArms } from './body.js';
 const SPECS = {
   ar: { body: 0.42, guard: 0.3, barrel: 0.2, mag: [0.17, 0.08, -0.18], stock: 0.2, sight: 'dot', tint: 0x2fa39a },
   smg: { body: 0.34, guard: 0.14, barrel: 0.1, mag: [0.22, 0.05, 0], stock: 0.12, sight: 'dot', tint: 0xf0b64a },
@@ -12,11 +12,11 @@ const SPECS = {
   pistol: { body: 0.27, barrel: 0.03, sight: 'iron', tint: 0x2fa39a, small: true },
   revolver: { body: 0.18, barrel: 0.2, sight: 'iron', tint: 0xb98352, small: true, drum: true },
 };
-// 맨손: 주먹 쥔 두 팔
+// 맨손: 주먹 쥔 두 팔과, 휘두를 때 지나가는 바람 자국
 function createFists() {
-  const g = new THREE.Group(), none = () => { const q = new THREE.Group(); g.add(q); return q; }, mag = none(), bolt = none(); mag.userData.y = bolt.userData.z = 0;
-  const arms = [1, -1].map((d) => { const a = new THREE.Group(); a.add(armMesh([d * 0.13 - 0.03, -0.29, 0.3], [d * 0.07 - 0.12, -0.05, 0])); g.add(a); return a; });
-  g.userData = { mag, bolt, muzzle: -0.2, sightY: 0, support: [0, 0, 0], arms }; return g;
+  const g = new THREE.Group(), arms = createArms(), none = () => { const q = new THREE.Group(); g.add(q); return q; }, mag = none(), bolt = none(); mag.userData.y = bolt.userData.z = 0; g.add(arms.g);
+  const swoosh = new THREE.Mesh(new THREE.RingGeometry(0.2, 0.33, 28, 1, 0, 2), new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0, side: THREE.DoubleSide, depthWrite: false, blending: THREE.AdditiveBlending })); g.add(swoosh);
+  g.userData = { mag, bolt, muzzle: -0.2, sightY: 0, support: [0, 0, 0], arms, swoosh }; return g;
 }
 export function createGunModel(id, hands = true) {
   if (id === 'fist') return createFists();

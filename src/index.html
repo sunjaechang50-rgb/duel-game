@@ -51,14 +51,14 @@ dt{font-weight:700}dd{margin:0;color:#c3ccd3}
 .row{display:grid;grid-template-columns:52px 1fr 32px;gap:8px;align-items:center;margin-top:5px}.row b{text-align:right}
 .track{background:#16202acc;border-radius:3px;overflow:hidden;height:13px}.row:first-child .track{height:9px}
 .track i{display:block;height:100%;transform-origin:left}#shield{background:#3fc4ff}#hp{background:#f6f1e6}.weak #hp{background:#ff6b52}
-.charging #shield{animation:glow .7s ease-in-out infinite alternate}@keyframes glow{to{background:#b5eaff}}
 #slots{display:flex;gap:10px;justify-content:center;margin-bottom:12px}
 #slots span{white-space:nowrap;background:#16202acc;border-radius:5px;padding:6px 11px;border-bottom:3px solid var(--c)}#slots .none{opacity:.5}
 kbd{font:inherit;color:var(--c);margin-right:4px}
 #using{position:absolute;left:50%;top:60%;width:200px;margin-left:-100px;text-align:center;font-weight:700}
 #using div{height:6px;background:#16202acc;border-radius:3px;overflow:hidden;margin-top:6px}#using-bar{display:block;height:100%;background:var(--sun)}
 #toast{position:absolute;left:0;right:0;top:68%;text-align:center;font-size:17px;font-weight:700;opacity:0}
-#hurt{position:absolute;inset:0;opacity:0;box-shadow:inset 0 0 130px 30px #e0321f}#hurt.shielded{box-shadow:inset 0 0 110px 16px #3fc4ff}
+#hurt{position:absolute;inset:0;opacity:0;box-shadow:inset 0 0 130px 30px #e0321f}#broke{position:absolute;inset:0;width:100%;height:100%;opacity:0;fill:none;stroke:#bfeaff;stroke-width:.55;filter:drop-shadow(0 0 1.2px #2aa6ff);background:radial-gradient(ellipse at center,transparent 45%,#2f9dff66)}#broke.on{animation:broke .85s ease-out}@keyframes broke{0%{opacity:1;transform:scale(1.02)}25%{opacity:.95}100%{opacity:0;transform:scale(1.14)}}
+#hurt.shielded{box-shadow:inset 0 0 110px 16px #3fc4ff}
 #from{position:absolute;left:50%;top:50%;width:0;height:0;opacity:0}
 #from:before{content:"";position:absolute;left:-26px;top:-128px;width:52px;height:12px;border-radius:50% 50% 0 0;background:#ff6b52}
 #dead{position:absolute;inset:0;background:#16202a99;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;font-size:18px}#dead strong{font-size:44px}
@@ -86,6 +86,7 @@ kbd{font:inherit;color:var(--c);margin-right:4px}
 #touch [data-b=reload]{right:calc(var(--r) + 64px);bottom:160px}#touch [data-b=throw]{right:calc(var(--r) + 132px);bottom:152px}#touch [data-b=swap]{right:calc(var(--r) + 168px);bottom:88px;font-size:11px}
 #touch [data-b=skill]{right:var(--r);bottom:200px;width:58px;height:58px;border-color:var(--sun)}#touch .none{opacity:.45}
 #touch [data-b=fist]{right:calc(var(--r) + 189px);bottom:147px;width:46px;height:46px;font-size:12px}
+#touch button{word-break:keep-all}
 #touch [data-b=run]{left:var(--l);top:84px}
 #touch [data-b=cell],#touch [data-b=bandage]{bottom:74px;width:64px;height:40px;border-radius:20px}#touch [data-b=cell]{left:calc(50% - 70px);border-color:#3fc4ff}#touch [data-b=bandage]{left:calc(50% + 6px);border-color:#6ed088}
 #touch [data-b=pause]{right:var(--r);top:12px;height:36px;border-radius:18px}#touch [data-b=challenge]{right:calc(var(--r) + 62px);top:12px;width:84px;height:36px;border-radius:18px}
@@ -119,7 +120,7 @@ body:not([data-mode=range]):not(.editing) [data-b=challenge]{display:none}
 @keyframes up{to{transform:translateY(-42px);opacity:0}}
 </style></head><body>
 <canvas id="view"></canvas>
-<div id="hud"><div id="smoked"></div><div id="gas"></div><div id="flashbang"></div><div id="scope" hidden></div><div id="hurt"></div><div id="from"></div>
+<div id="hud"><div id="smoked"></div><div id="gas"></div><div id="flashbang"></div><div id="scope" hidden></div><div id="hurt"></div><svg id="broke" viewBox="0 0 160 90" preserveAspectRatio="xMidYMid slice"><path d="M0 14 22 20 34 8 41 0M22 20 27 38 0 46M27 38 40 45M160 10 139 17 128 6 124 0M139 17 134 34 160 44M134 34 121 41M0 78 19 70 31 81 36 90M19 70 25 56 0 60M160 80 142 71 130 83 126 90M142 71 137 57 160 62M70 0 76 12 88 9 94 0M66 90 74 79 87 82 93 90"/></svg><div id="from"></div>
   <div id="cross"><i></i><i></i><i></i><i></i></div><div id="dot"></div>
   <div id="hit"><svg viewBox="0 0 30 30" stroke="currentColor" stroke-width="3"><path d="M3 3l7 7M27 3l-7 7M3 27l7-7M27 27l-7-7"/></svg></div>
   <div id="numbers"></div>

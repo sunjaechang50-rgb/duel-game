@@ -142,7 +142,7 @@ export function createView(canvas) {
       const s = sparks[si = (si + 1) % sparks.length];
       s.m.position.fromArray(point); s.m.material.color.setHex(color); s.m.visible = true;
       s.v.set(normal[0] * 3 + (Math.random() - 0.5) * 5, normal[1] * 3 + Math.random() * 4, normal[2] * 3 + (Math.random() - 0.5) * 5);
-      s.life = 0.25 + Math.random() * 0.25;
+      s.life = 0.25 + Math.random() * 0.25; s.size = Math.min(1, Math.max(0.22, s.m.position.distanceTo(camera.position) / 5));      // 코앞의 불꽃이 화면을 덮지 않게
     }
   }
   function mark(point, normal) {
@@ -213,11 +213,45 @@ export function createView(canvas) {
   boom.visible = false; scene.add(boom); let boomLife = 0, boomSize = 1;
   function explode(p, size, color) { boom.position.fromArray(p); boom.material.color.setHex(color); boomLife = 0.22; boomSize = size; boom.visible = true; burst(p, [0, 1, 0], color, 24); }
 
+  // 보호막 효과: 맞은 자리에서 물결이 퍼지는 파란 육각 방벽이 몸을 감싸며 번쩍인다. 깨지면 조각나 흩어진다
+  const guardGeo = new THREE.SphereGeometry(1, 32, 22), guards = Array.from({ length: 5 }, () => {
+    const m = new THREE.Mesh(guardGeo, new THREE.ShaderMaterial({ transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, uniforms: { hit: { value: new THREE.Vector3(0, 0, 1) }, life: { value: 0 }, broke: { value: 0 } },
+      vertexShader: 'varying vec3 p, n, e; void main() { p = position; n = normalize(normalMatrix * normal); vec4 q = modelViewMatrix * vec4(position, 1.0); e = normalize(-q.xyz); gl_Position = projectionMatrix * q; }',
+      fragmentShader: `varying vec3 p, n, e; uniform vec3 hit; uniform float life, broke;
+        float hexEdge(vec2 u) { u.x *= 1.1547; u.y += mod(floor(u.x), 2.0) * 0.5; u = abs(mod(u, 1.0) - 0.5); return abs(max(u.x * 1.5 + u.y, u.y * 2.0) - 1.0); }
+        void main() {
+          float rim = pow(1.0 - abs(dot(normalize(n), normalize(e))), 2.0), d = distance(normalize(p), hit), t = 1.0 - life;
+          float line = 1.0 - smoothstep(0.03, 0.16, hexEdge(vec2(atan(p.x, p.z) * 3.6, p.y * 6.5)));
+          float wave = exp(-pow((d - t * 2.4) * 5.0, 2.0)), spot = exp(-d * d * 7.0);
+          float a = (rim * 0.5 + line * (0.16 + spot + wave * 0.7) + wave * 0.22 + spot * 0.65 + 0.05 + broke * 0.45) * life;
+          gl_FragColor = vec4(mix(vec3(0.12, 0.5, 1.0), vec3(0.75, 0.95, 1.0), clamp(spot * 0.8 + line * wave + broke * 0.5, 0.0, 1.0)) * 1.5, clamp(a, 0.0, 1.0)); }` }));
+    m.visible = false; m.renderOrder = 4; scene.add(m); return { m, u: m.material.uniforms, life: 0, on: null };
+  });
+  const shardGeo = new THREE.BufferGeometry().setAttribute('position', new THREE.Float32BufferAttribute([0, 0.12, 0, -0.07, -0.06, 0, 0.09, -0.04, 0], 3));
+  const shards = Array.from({ length: 64 }, () => { const m = new THREE.Mesh(shardGeo, new THREE.MeshBasicMaterial({ color: 0x7fd4ff, transparent: true, side: THREE.DoubleSide, depthWrite: false, blending: THREE.AdditiveBlending })); m.visible = false; scene.add(m); return { m, v: new THREE.Vector3(), w: new THREE.Vector3(), life: 0 }; });
+  let shi = 0;
+  function guard(on, point, broke = false) {
+    const f = guards.find((q) => q.on === on && q.life > 0) || guards.reduce((a, b) => (b.life < a.life ? b : a)), tall = (on.h ?? 1.8) / 1.8;
+    f.on = on; f.life = 1; f.u.broke.value = broke ? 1 : 0; f.rate = broke ? 4.5 : 3.2;
+    if (point) f.u.hit.value.set((point[0] - on.x) / 0.62, (point[1] - on.y - 0.92 * tall) / (1.08 * tall), (point[2] - on.z) / 0.62).normalize();
+    if (!broke) return;
+    for (let i = 0; i < 32; i++) {
+      const s = shards[shi = (shi + 1) % shards.length], a = Math.random() * 6.283, y = Math.random() * 1.7 - 0.85, r = Math.sqrt(1 - y * y * 0.9);
+      s.m.position.set(on.x + Math.cos(a) * r * 0.6, on.y + (0.92 + y) * tall, on.z + Math.sin(a) * r * 0.6); s.v.set(Math.cos(a) * (2 + Math.random() * 3.5), 1 + Math.random() * 3 + y, Math.sin(a) * (2 + Math.random() * 3.5)); s.w.set(Math.random() - 0.5, Math.random() - 0.5, Math.random() - 0.5).multiplyScalar(18);
+      s.m.rotation.set(a, a * 2, y * 3); s.m.scale.setScalar(0.7 + Math.random() * 1.3); s.life = 0.55 + Math.random() * 0.35; s.m.visible = true;
+    }
+  }
+  // 주먹이 꽂힌 자리에서 퍼지는 충격 고리
+  const slams = Array.from({ length: 3 }, () => { const m = new THREE.Mesh(new THREE.RingGeometry(0.72, 1, 36), new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, side: THREE.DoubleSide, depthWrite: false })); m.visible = false; scene.add(m); return { m, life: 0 }; }); let sli = 0;
+  function slam(p, color = 0xfff0c8) { const s = slams[sli = (sli + 1) % slams.length]; s.m.position.fromArray(p); s.m.quaternion.copy(camera.quaternion); s.m.material.color.setHex(color); s.life = 1; s.m.visible = true; }
   function stepFx(dt) {
+    for (const f of guards) if (f.life > 0) { f.life = Math.max(0, f.life - dt * f.rate); const q = f.on, tall = (q.h ?? 1.8) / 1.8; f.m.visible = f.life > 0; f.u.life.value = f.life; f.m.position.set(q.x, q.y + 0.92 * tall, q.z); const k = 1 + f.u.broke.value * (1 - f.life) * 0.5; f.m.scale.set(0.62 * k, 1.08 * tall * k, 0.62 * k); }
+    for (const s of shards) if (s.life > 0) { s.life -= dt; s.v.y -= 11 * dt; s.m.position.addScaledVector(s.v, dt); s.m.rotation.x += s.w.x * dt; s.m.rotation.y += s.w.y * dt; s.m.rotation.z += s.w.z * dt; s.m.material.opacity = Math.min(1, s.life * 2.6); s.m.visible = s.life > 0; }
+    for (const s of slams) if (s.life > 0) { s.life -= dt * 5.5; const k = Math.max(0, s.life); s.m.scale.setScalar(0.07 + (1 - k) * 0.24); s.m.material.opacity = k * 0.7; s.m.visible = k > 0; }
     if (boomLife > 0) { boomLife -= dt; const k = Math.max(0, boomLife / 0.22); boom.scale.setScalar(boomSize * (1.1 - k)); boom.material.opacity = k * 0.8; boom.visible = k > 0; }
     for (const s of sparks) if (s.life > 0) {
       s.life -= dt; s.v.y -= 14 * dt; s.m.position.addScaledVector(s.v, dt);
-      s.m.scale.setScalar(Math.max(0.01, s.life * 2.4)); s.m.visible = s.life > 0;
+      s.m.scale.setScalar(Math.max(0.01, s.life * 2.4 * (s.size || 1))); s.m.visible = s.life > 0;
     }
     for (const t of tracers) if (t.life > 0) {
       t.life -= dt; t.m.material.opacity = Math.max(0, t.life / 0.06) * 0.8; t.m.visible = t.life > 0;
@@ -234,7 +268,7 @@ export function createView(canvas) {
 
   return {
     scene, camera, gun, flash, showClimb, setGun, setWire, setZone, showBarriers,
-    handPoint: () => new THREE.Vector3(-0.22, -0.25, -0.5).applyEuler(camera.rotation).add(camera.position).toArray(), showBullets, showThrown, explode, loadLevel, burst, mark, tracer, stepFx,
+    handPoint: () => new THREE.Vector3(-0.22, -0.25, -0.5).applyEuler(camera.rotation).add(camera.position).toArray(), showBullets, showThrown, explode, loadLevel, burst, guard, slam, mark, tracer, stepFx,
     setQuality(ratio, high, shadow) {
       post = high; renderer.setPixelRatio(ratio);
       if (sun.shadow.mapSize.x !== shadow) { sun.shadow.mapSize.set(shadow, shadow); sun.shadow.map?.dispose(); sun.shadow.map = null; }
@@ -332,6 +366,9 @@ export function createItem(scene, kind) {
   const cyl = (r, h, m, y = 0) => { const q = new THREE.Mesh(new THREE.CylinderGeometry(r, r, h, 20), m); q.position.y = y; q.castShadow = true; body.add(q); };
   if (kind === 'cell') {
     cyl(0.13, 0.34, mat(0x3fc4ff, 0.9)); cyl(0.16, 0.08, mat(0x27313b), 0.2); cyl(0.16, 0.08, mat(0x27313b), -0.2);
+  } else if (kind === 'mid') {
+    // 중형 보호막: 두 손으로 들 만한 파란 전지
+    cyl(0.17, 0.46, mat(0x2f9dff, 1.1)); for (const y of [-0.27, 0, 0.27]) cyl(0.205, y ? 0.09 : 0.05, mat(y ? 0xe9edf0 : 0x27313b, 0.1), y); cyl(0.08, 0.68, mat(0x27313b));
   } else if (kind === 'core') {
     const q = new THREE.Mesh(new THREE.OctahedronGeometry(0.3), new THREE.MeshStandardMaterial({ color: 0xb46bff, emissive: 0x9a4dff, emissiveIntensity: 1.6, roughness: 0.2 })); body.add(q);
     const beam = new THREE.Mesh(new THREE.CylinderGeometry(0.1, 0.1, 14, 10, 1, true), new THREE.MeshBasicMaterial({ color: 0xb46bff, transparent: true, opacity: 0.35, depthWrite: false })); beam.position.y = 7; g.add(beam);
@@ -343,7 +380,7 @@ export function createItem(scene, kind) {
     body.rotation.z = 1.2;
   }
   const ring = new THREE.Mesh(new THREE.RingGeometry(0.42, 0.5, 32).rotateX(-Math.PI / 2),
-    new THREE.MeshBasicMaterial({ color: { cell: 0x3fc4ff, bandage: 0x53b36a, ammo: 0xf0b64a, core: 0xb46bff }[kind], transparent: true, opacity: 0.85 }));
+    new THREE.MeshBasicMaterial({ color: { cell: 0x3fc4ff, mid: 0x2f9dff, bandage: 0x53b36a, ammo: 0xf0b64a, core: 0xb46bff }[kind], transparent: true, opacity: 0.85 }));
   ring.position.y = 0.02;
   g.add(body, ring); scene.add(g);
   return { g, body };

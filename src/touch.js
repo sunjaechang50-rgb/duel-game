@@ -1,5 +1,5 @@
 // 휴대폰과 태블릿 조작. 왼쪽은 이동 스틱, 오른쪽은 시선, 나머지는 버튼.
-import { rayWorld } from './physics.js';
+import { rayShot } from './combat.js';
 import { smokeBlocks } from './throwables.js';
 
 const RADIUS = 52;
@@ -49,20 +49,22 @@ export function createTouch(root, on) {
 }
 
 // 조준 보조. 조준점이 상대 근처일 때 시선을 느리게 하고 살짝 끌어당긴다. 벽이나 연막 뒤는 돕지 않는다.
+// 상대의 몸을 세운 세로선 쪽으로, 가로로만 돕는다. 위아래(머리를 노릴지 몸을 노릴지)는 온전히 손으로 정한다.
 export function aimAssist(eye, yaw, pitch, foes, solids, zones, dt) {
   let best = null;
   for (const f of foes) {
     if (f.hp <= 0 || f.protect > 0) continue;
-    const c = [f.x, f.y + (f.h ?? 1.8) * 0.62, f.z], d = c.map((v, i) => v - eye[i]), len = Math.hypot(...d);
-    if (len > 40 || len < 0.5) continue;
-    let dy = Math.atan2(-d[0], -d[2]) - yaw; dy = Math.atan2(Math.sin(dy), Math.cos(dy));
-    const dp = Math.asin(d[1] / len) - pitch, ang = Math.hypot(dy * Math.cos(pitch), dp), window = 0.07 + 0.5 / len;
-    if (ang > window || (best && best.ang < ang)) continue;
-    const h = rayWorld(eye, d.map((v) => v / len), solids);
-    if ((h && h.t < len) || smokeBlocks(zones, eye, c)) continue;
-    best = { ang, window, dy, dp };
+    const tall = f.h ?? 1.8, dx = f.x - eye[0], dz = f.z - eye[2], flat = Math.hypot(dx, dz);
+    if (flat > 40 || flat < 0.5) continue;
+    let dy = Math.atan2(-dx, -dz) - yaw; dy = Math.atan2(Math.sin(dy), Math.cos(dy));
+    const ang = Math.abs(dy), window = 0.07 + 0.5 / flat, at = eye[1] + Math.tan(pitch) * flat, spare = 0.35 + flat * 0.03;      // at: 조준선이 세로선에 닿는 높이
+    if (ang > window || at < f.y - spare || at > f.y + tall + spare || (best && best.ang < ang)) continue;
+    const seen = [Math.max(f.y + 0.2, Math.min(f.y + tall - 0.1, at)), f.y + tall * 0.62].some((y) => {
+      const c = [f.x, y, f.z], d = c.map((v, i) => v - eye[i]), len = Math.hypot(...d), h = rayShot(eye, d.map((v) => v / len), solids);
+      return !(h && h.t < len) && !smokeBlocks(zones, eye, c);
+    });
+    if (seen) best = { ang, window, dy };
   }
-  if (!best) return { slow: 1, yaw: 0, pitch: 0 };
-  const k = Math.min(1, 3.2 * dt) * (1 - best.ang / best.window);
-  return { slow: 0.55, yaw: best.dy * k, pitch: best.dp * k };
+  if (!best) return { slow: 1, yaw: 0 };
+  return { slow: 0.55, yaw: best.dy * Math.min(1, 3.2 * dt) * (1 - best.ang / best.window) };
 }

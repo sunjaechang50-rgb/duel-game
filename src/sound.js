@@ -53,8 +53,8 @@ export const sfx = {
     else { tone(0.26, 0.34, 'triangle', 320 + k * 620, 420 + k * 700); tone(0.08, 0.34, 'sawtooth', 640 + k * 1240, 860 + k * 1400); }
   },
   footstep(loud) { hiss(loud ? 0.55 : 0.3, 0.09, 'lowpass', 750); tone(loud ? 0.3 : 0.12, 0.07, 'sine', 120, 60); },
-  whoosh() { hiss(0.3, 0.16, 'bandpass', 700, 0, 1900); },
-  punch() { hiss(0.5, 0.09, 'lowpass', 1300); tone(0.6, 0.13, 'sine', 190, 60); },
+  whoosh() { hiss(0.55, 0.2, 'bandpass', 420, 0.03, 2200); hiss(0.25, 0.12, 'lowpass', 500); },
+  punch() { hiss(0.9, 0.07, 'lowpass', 1900); hiss(0.4, 0.05, 'bandpass', 3200); tone(0.95, 0.2, 'sine', 170, 38); tone(0.3, 0.08, 'square', 120, 60); },
   holster() { hiss(0.16, 0.1, 'bandpass', 900); },
   draw() { hiss(0.22, 0.09, 'bandpass', 1500); hiss(0.18, 0.06, 'bandpass', 2600, 0.09); },
   charge() { tone(0.4, 0.36, 'sawtooth', 110, 520); hiss(0.25, 0.36, 'bandpass', 600, 0, 2600); },
@@ -98,7 +98,9 @@ export const sfx = {
   },
   hurtShield() { tone(0.22, 0.12, 'sawtooth', 520, 260); },
   hurt() { tone(0.4, 0.14, 'sine', 170, 70); hiss(0.2, 0.08, 'lowpass', 900); },
-  shieldBreak() { hiss(0.4, 0.35, 'highpass', 2500); tone(0.3, 0.3, 'sawtooth', 900, 120); },
+  // 보호막: 맞으면 맑은 전기음, 깨지면 낮은 충격 뒤에 유리가 쏟아지는 소리
+  shieldHit() { tone(0.24, 0.1, 'triangle', 1500, 880); tone(0.12, 0.14, 'sine', 2350, 1700); hiss(0.14, 0.05, 'highpass', 4200); },
+  shieldBreak() { hiss(0.85, 0.12, 'highpass', 1700); tone(0.6, 0.26, 'sine', 210, 45); tone(0.3, 0.32, 'sawtooth', 1100, 110); hiss(0.45, 0.5, 'highpass', 3400, 0.05); for (let i = 0; i < 9; i++) tone(0.15, 0.1 + Math.random() * 0.14, 'triangle', 1900 + Math.random() * 2600, 1500 + Math.random() * 900, 0.03 + i * 0.035 + Math.random() * 0.03); },
   dead() { tone(0.4, 0.6, 'triangle', 300, 60); },
   respawn() { tone(0.2, 0.15, 'triangle', 440, 440); tone(0.2, 0.25, 'triangle', 660, 660, 0.12); },
   pickup() { tone(0.2, 0.07, 'triangle', 700, 700); tone(0.2, 0.12, 'triangle', 1050, 1050, 0.06); },

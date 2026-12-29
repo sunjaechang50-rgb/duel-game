@@ -1,12 +1,12 @@
 // 컴퓨터 키 설정과 휴대폰 버튼 배치
 export const ACTIONS = {
   fwd: ['앞으로', 'KeyW'], back: ['뒤로', 'KeyS'], left: ['왼쪽', 'KeyA'], right: ['오른쪽', 'KeyD'],
-  jump: ['점프, 벽 타기', 'Space'], low: ['슬라이딩, 앉기', 'ShiftLeft'], run: ['달리기와 걷기 전환', 'KeyV'],
+  jump: ['점프, 벽 타기', 'Space'], low: ['슬라이딩, 앉기', 'ControlLeft'], run: ['달리기', 'ShiftLeft'],
   fire: ['쏘기', 'Mouse0'], aim: ['조준', 'Mouse2'], reload: ['재장전', 'KeyR'],
-  gun1: ['주 무기', 'Digit1'], gun2: ['보조 무기', 'Digit2'], fist: ['맨손', 'Digit3'], swap: ['무기 바꾸기', 'Wheel'],
-  throw: ['투척 장비', 'KeyG'], cell: ['에너지 셀', 'KeyQ'], bandage: ['붕대', 'KeyE'],
-  skill: ['영웅 스킬', 'KeyC'],
-  challenge: ['30초 도전', 'KeyF'], clear: ['기록 지우기', 'KeyT'],
+  gun1: ['주 무기', 'Digit1'], gun2: ['보조 무기', 'Digit2'], fist: ['맨손', 'Digit3'], nade: ['투척물 들기', 'Digit4'], swap: ['무기 바꾸기', 'Wheel'],
+  throw: ['투척물 바로 던지기', 'KeyG'], cell: ['에너지 셀', 'KeyQ'], bandage: ['붕대', 'KeyF'],
+  skill: ['영웅 스킬', 'KeyE'],
+  challenge: ['30초 도전', 'KeyB'], clear: ['기록 지우기', 'KeyT'],
 };
 export const defaultKeys = () => Object.fromEntries(Object.entries(ACTIONS).map(([k, [, code]]) => [k, code]));
 const NAMES = { Space: '스페이스', ShiftLeft: '왼쪽 Shift', ShiftRight: '오른쪽 Shift', ControlLeft: '왼쪽 Ctrl', ControlRight: '오른쪽 Ctrl', AltLeft: '왼쪽 Alt', AltRight: '오른쪽 Alt', CapsLock: 'Caps Lock',
@@ -16,6 +16,14 @@ export const keyName = (code) => (!code ? '없음' : NAMES[code] || code.replace
 
 // 저장된 키가 이상하면 기본값으로 채운다.
 export const cleanKeys = (saved) => { const keys = defaultKeys(); for (const k of Object.keys(keys)) if (typeof saved?.[k] === 'string') keys[k] = saved[k]; return keys; };
+// v8까지의 기본 키를 그대로 쓰던 행동은 새 기본 키로 옮긴다. 직접 바꾼 키는 그대로 두고, 겹치면 직접 바꾼 쪽이 갖는다.
+const OLD = { low: 'ShiftLeft', run: 'KeyV', bandage: 'KeyE', skill: 'KeyC', challenge: 'KeyF' };
+export function moveKeys(saved) {
+  const now = defaultKeys(); if (!saved) return now;
+  const kept = Object.fromEntries(Object.keys(now).filter((k) => typeof saved[k] === 'string' && saved[k] !== (OLD[k] ?? now[k])).map((k) => [k, saved[k]])), used = new Set(Object.values(kept)), out = { ...kept };
+  for (const k of Object.keys(now)) if (!(k in kept)) { const code = [now[k], OLD[k]].find((c) => c && !used.has(c)) || ''; out[k] = code; used.add(code); }
+  return out;
+}
 // 다른 행동이 쓰던 키를 고르면 그 행동은 비워진다. 비워진 행동의 이름을 돌려준다.
 export function bind(keys, action, code) {
   let lost = null;

@@ -18,8 +18,18 @@ function createFists() {
   const swoosh = new THREE.Mesh(new THREE.RingGeometry(0.2, 0.33, 28, 1, 0, 2), new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0, side: THREE.DoubleSide, depthWrite: false, blending: THREE.AdditiveBlending })); g.add(swoosh);
   g.userData = { mag, bolt, muzzle: -0.2, sightY: 0, support: [0, 0, 0], arms, swoosh }; return g;
 }
+// 손에 든 투척물. setKind로 종류에 맞는 색을 칠한다
+export const THROW_COLOR = { frag: 0x5c6b3a, smoke: 0x9aa3a8, flash: 0xdfe5e8, tear: 0x7fae5a, fire: 0xc8503a };
+function createNade(hands) {
+  const g = new THREE.Group(), shell = new THREE.MeshStandardMaterial({ color: THROW_COLOR.frag, roughness: 0.55, metalness: 0.2 }), steel = new THREE.MeshStandardMaterial({ color: 0x868e94, roughness: 0.6, metalness: 0.5 }), none = () => { const q = new THREE.Group(); g.add(q); return q; }, mag = none(), bolt = none(); mag.userData.y = bolt.userData.z = 0;
+  const add = (geo, m, x, y, z, rx = 0, rz = 0) => { const q = new THREE.Mesh(geo, m); q.position.set(x, y, z); q.rotation.set(rx, 0, rz); g.add(q); return q; };
+  const hold = none(); hold.add(add(new THREE.CapsuleGeometry(0.036, 0.05, 6, 14), shell, 0, 0, 0), add(new THREE.CylinderGeometry(0.016, 0.02, 0.03, 12), steel, 0, 0.07, 0), add(new RoundedBoxGeometry(0.014, 0.085, 0.012, 2, 0.004), steel, 0.012, 0.045, 0.036, 0.12), add(new THREE.TorusGeometry(0.017, 0.003, 6, 18), steel, -0.028, 0.075, 0, 0, 0.3));
+  if (hands) g.add(armMesh([0.1, -0.24, 0.3], [0.02, -0.03, 0.05], 0, [-1, 0.1, -0.2]));
+  g.userData = { mag, bolt, muzzle: -0.1, sightY: 0, support: [-0.2, -0.12, 0.02], small: true, nade: true, hold, setKind(k) { shell.color.setHex(THROW_COLOR[k]); } }; return g;
+}
 export function createGunModel(id, hands = true) {
   if (id === 'fist') return createFists();
+  if (id === 'nade') return createNade(hands);
   const s = SPECS[id], g = new THREE.Group();
   const mat = (color, metalness = 0.55) => new THREE.MeshStandardMaterial({ color, roughness: 0.38, metalness });
   const dark = mat(0x27313b), light = mat(id === 'revolver' ? 0xaeb8c0 : 0xd9d4c8, id === 'revolver' ? 0.85 : 0.25), tint = mat(s.tint);
@@ -73,9 +83,9 @@ export function createGunModel(id, hands = true) {
   // 왼손이 받치는 자리. 상대의 모습에서도 이 자리에 손을 둔다
   const support = s.small ? [-0.025, -0.115, 0.07] : [0, -0.05, Math.max(front - 0.1, -0.34)];
   if (hands) {
-    const hand = (from, to) => { const m = armMesh(from, to); g.add(m); return { m, from, to }; };
-    extra.right = hand([0.09, -0.3, 0.4], [0, -0.1, 0.075]);
-    extra.left = s.small ? hand([-0.2, -0.32, 0.34], [-0.03, -0.12, 0.06]) : hand([-0.24, -0.3, front + 0.22], [-0.015, -0.055, front - 0.1]);
+    const hand = (from, to, side, palm) => { const m = armMesh(from, to, side, palm); g.add(m); return { m, from, to, palm }; };
+    extra.right = hand([0.09, -0.3, 0.4], [0.01, -0.1, 0.075], 0, [-1, 0.1, 0]);
+    extra.left = s.small ? hand([-0.2, -0.32, 0.34], [-0.035, -0.115, 0.055], 1, [1, 0.2, 0]) : hand([-0.24, -0.3, front + 0.22], [0.004, -0.03, front - 0.08], 1, [0.3, 1, 0]);
   }
   mag.userData.y = mag.position.y; mag.userData.home = mag.position.clone(); mag.userData.tip = mag.rotation.x;
   const spots = { left: extra.left?.to || support, right: extra.right?.to || [0, -0.11, 0.09], mag: s.mag ? [-0.02, mag.position.y - s.mag[0] / 2 + 0.03, -0.14] : [-0.02, -0.17, 0.05] };
@@ -90,7 +100,7 @@ export function applyReload(g, pose) {
   for (const side of ['left', 'right']) {
     const h = u[side]; if (!h) continue; const to = q[side] || h.to;
     // 손을 따라 팔꿈치도 조금 움직인다
-    aimArm(h.m, h.from.map((v, i) => v + (to[i] - h.to[i]) * (i === 1 ? 0.5 : 0.75)), to);
+    aimArm(h.m, h.from.map((v, i) => v + (to[i] - h.to[i]) * (i === 1 ? 0.5 : 0.75)), to, side === 'left' && q.left ? [1, 0.35, 0] : h.palm);
   }
   if (u.lid) u.lid.rotation.x = (q.lid || 0) * 1.25;
   if (u.belt) { const b = q.belt ?? 1; u.belt.visible = b > 0.02; u.belt.scale.set(1, Math.max(0.05, b), 1); }

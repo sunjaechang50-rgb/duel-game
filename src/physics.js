@@ -5,16 +5,16 @@ export const P = {
   half: 0.38, stand: 1.8, low: 1.05, eyeStand: 1.62, eyeLow: 0.88,
   run: 7.5, crouch: 3.6, aim: 4.8, groundAccel: 75, airAccel: 30, friction: 60,
   gravity: 24, jump: 9, step: 0.5,
-  slideSpeed: 9, slideCap: 10, slideMin: 4.5, slideEnd: 6.6, slideDecay: 2.6, slideCooldown: 1.2, maxSpeed: 14.5,   // 슬라이딩은 달리기보다 살짝만 빠르다
+  slideSpeed: 9, slideCap: 10, slideMin: 4.5, slideEnd: 6.6, slideDecay: 2.6, slideCooldown: 1.2, maxSpeed: 14.5, airSpeed: 21, carry: 24,   // 슬라이딩은 달리기보다 살짝만 빠르다
   coyote: 0.1, buffer: 0.12,
-  climbSpeed: 5.4, climbTime: 0.32, mantle: 0.6, pad: 13.5, reach: 3.6,       // 벽 타기: 앞으로 밀면 잠깐 기어오르고, 끝에 거의 닿으면 마저 올라간다
+  climbSpeed: 5.4, climbTime: 0.3, mantle: 0.6, pad: 13.5, reach: 3.6, vault: 1, cling: 2.4,       // 벽 타기: 앞으로 밀면 잠깐 기어오르고, 끝에 거의 닿으면 마저 올라간다
 };
 
 export function createPlayer(s) {
   return { x: s.x, y: s.y, z: s.z, vx: 0, vy: 0, vz: 0, yaw: s.yaw, pitch: 0,
     h: P.stand, grounded: true, low: false, sliding: false, slideCd: 0,
     air: 0, jumpBuf: 0, eye: P.eyeStand, stepped: 0, landed: 0, jumped: false, slideStart: false,
-    climb: P.climbTime, climbing: false, wallTop: -Infinity, padded: false, leapt: false, push: 0, mantling: false };
+    climb: P.climbTime, climbing: false, wallTop: -Infinity, padded: false, leapt: false, push: 0, mantling: false, vault: null, wallDir: [0, 0], from: s.y };
 }
 
 // edge가 붙은 벽은 보이는 높이보다 훨씬 높게 막아서 맵 밖으로 못 나간다(총알은 보이는 높이까지만 막힌다).
@@ -58,17 +58,20 @@ function moveFlat(p, solids, axis, delta) {
   }
   p[axis] = limit;
   // 바라보는 쪽의 벽만 기어오를 수 있다
-  if ((i === 0 ? -Math.sin(p.yaw) : -Math.cos(p.yaw)) * Math.sign(delta) > 0.5) p.wallTop = Math.max(p.wallTop, top);
+  if ((i === 0 ? -Math.sin(p.yaw) : -Math.cos(p.yaw)) * Math.sign(delta) > 0.5 && top > p.wallTop) { p.wallTop = top; p.wallDir = i === 0 ? [Math.sign(delta), 0] : [0, Math.sign(delta)]; }
   p[axis === 'x' ? 'vx' : 'vz'] = 0;
 }
 
 // input: { fwd, side: -1..1, jump(누른 순간), low(누르는 중), lowPress(누른 순간), aim, auto(벽을 보고 밀면 저절로 뛰어오름), noSlide, force(스킬이 정한 속도 [x, y, z], y가 null이면 중력대로) }
 export function stepPlayer(p, input, solids, dt = DT) {
+  // 꼭대기를 짚은 뒤에는 손을 떼도 끝까지 올라선다
+  if (p.vault && (input.force || input.rope || (p.vault.t += dt) > 0.8)) p.vault = null;
+  if (p.vault) input = { ...input, fwd: 0, side: 0, jump: false, low: false, lowPress: false, aim: false };
   // 휴대폰: 오를 수 있는 벽을 보며 잠깐 밀고 있으면 저절로 뛴다
   const rise = p.wallTop - p.y;
   p.push = input.auto && p.grounded && input.fwd > 0.5 && rise > P.step && rise <= P.reach ? p.push + dt : 0;
   if (p.push > 0.09) { input = { ...input, jump: true }; p.push = 0; }
-  if (p.grounded) p.leapt = false;
+  if (p.grounded) { p.leapt = false; p.from = p.y; }
   if (input.jump || input.force || input.rope) p.leapt = true;
   p.jumped = p.slideStart = p.padded = false; p.landed = 0; p.wallTop = -Infinity;
   p.slideCd = Math.max(0, p.slideCd - dt);
@@ -107,7 +110,8 @@ export function stepPlayer(p, input, solids, dt = DT) {
     const max = (p.low ? P.crouch : input.aim ? P.aim : P.run) * push * scale;
     const tx = wx * max, tz = wz * max;
     const ex = tx - p.vx, ez = tz - p.vz, e = Math.hypot(ex, ez);
-    const a = (wl ? P.groundAccel : P.friction) * dt;
+    // 와이어나 점프로 얻은 빠른 속도는 땅에 닿아도 잠깐 이어진다
+    const a = (speed > P.run * scale * 1.15 && wl ? P.carry : wl ? P.groundAccel : P.friction) * dt;
     if (e <= a) { p.vx = tx; p.vz = tz; } else { p.vx += (ex / e) * a; p.vz += (ez / e) * a; }
   } else if (wl) {
     // 공중에서는 이미 가진 속도를 깎지 않으므로 슬라이딩 점프가 멀리 나간다.
@@ -119,11 +123,20 @@ export function stepPlayer(p, input, solids, dt = DT) {
     const d = [rope.anchor[0] - p.x, rope.anchor[1] - p.y - 0.9, rope.anchor[2] - p.z], len = Math.hypot(...d) || 1, n = d.map((q) => q / len);
     const toward = p.vx * n[0] + p.vy * n[1] + p.vz * n[2];
     let add = Math.max(0, Math.min(rope.pull * dt, rope.top - toward));
-    if (len >= rope.len - 0.01 && toward + add < 0) add = -toward;
+    if (len >= rope.len && toward + add < 0) add = -toward;
     p.vx += n[0] * add; p.vy += n[1] * add; p.vz += n[2] * add;
   }
   const v = Math.hypot(p.vx, p.vz);
-  if (v > P.maxSpeed) { p.vx *= P.maxSpeed / v; p.vz *= P.maxSpeed / v; }
+  const cap = p.grounded ? P.maxSpeed : P.airSpeed;
+  if (v > cap) { p.vx *= cap / v; p.vz *= cap / v; }
+  // 벽을 타는 동안에는 벽을 따라 옆으로 미끄러지지 않는다
+  if (p.climbing && !p.vault) { const k = Math.exp(-30 * dt); if (p.wallDir[0]) p.vz *= k; else p.vx *= k; }
+  // 꼭대기 넘어가기: 몸을 끌어 올리고, 발이 올라오면 앞으로 딛는다
+  if (p.vault) {
+    const q = p.vault, up = q.top + 0.02 - p.y, k = up > 0.001 ? 1.2 : 4;
+    p.vx = q.dir[0] * k; p.vz = q.dir[1] * k; p.grounded = false; p.air = P.coyote; p.jumpBuf = 0;
+    p.vy = P.gravity * dt + (up > 0.001 ? Math.min(up / dt, 2.3 + 2.7 * Math.min(1, up)) : 0);
+  }
 
   const force = input.force;
   if (force) {
@@ -156,10 +169,20 @@ export function stepPlayer(p, input, solids, dt = DT) {
   // 벽 타기와 난간 오르기
   if (p.grounded) p.climb = P.climbTime;
   const left = p.wallTop - p.y, before = p.climbing;
-  p.climbing = !force && !rope && !p.grounded && input.fwd > 0.3 && !input.aim && (p.leapt || input.auto) && left > 0 && (p.vy < 3 || before) && (p.climb > 0 || left <= P.mantle);
+  const reachable = p.wallTop - p.from <= P.reach, touching = !force && !rope && !p.vault && !p.grounded && input.fwd > 0.3 && !input.aim && (p.leapt || input.auto) && left > 0;
+  // 꼭대기가 닿는 높이면 멈추지 않고 끝까지 이어서 오른다
+  p.climbing = touching && (p.vy < 3 || before) && (p.climb > 0 || left <= P.mantle || reachable);
   if (p.climbing) { p.vy = P.climbSpeed + P.gravity * dt; p.climb -= dt; p.sliding = false; }
-  p.mantling = p.climbing && left <= 0.95;
-  if (!p.climbing && before && left === -Infinity) p.vy = Math.min(p.vy, 2.2);
+  if (touching && !p.climbing && p.climb <= 0 && p.vy < -P.cling) p.vy = -P.cling;       // 너무 높은 벽에서는 붙은 채 천천히 내려온다
+  if (p.climbing && left <= P.vault) {
+    const [dx, dz] = p.wallDir;
+    if (!blocked(solids, p.x + dx * 0.5, p.wallTop + 0.03, p.z + dz * 0.5, P.stand)) p.vault = { top: p.wallTop, dir: [dx, dz], y: p.y, t: 0, k: 0, gone: 0 };
+  }
+  if (p.vault) {
+    const q = p.vault; q.k = Math.max(0, Math.min(1, (p.y - q.y) / Math.max(0.1, q.top - q.y))); if (p.y >= q.top) q.gone += Math.hypot(p.vx, p.vz) * dt;
+    if (q.gone > 0.6) p.vault = null; else p.climbing = true;
+  }
+  p.mantling = !!p.vault;
 
   // 수직
   const was = p.grounded;

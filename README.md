@@ -3,7 +3,7 @@
 - `npm install`, `npm run build` → `dist/index.html` 하나로 묶임. `npm test`로 규칙 점검.
 - `src/vitals.js` 체력과 보호막, `items.js` 회복 아이템 (수치는 파일 맨 위).
 - `src/maps.js` 맵 목록과 구조, `scenery.js` 맵별 하늘과 배경, `materials.js` 재질, `controls.js` 키와 버튼 배치 설정.
-- `src/map.js` 훈련 경기장, `physics.js` 움직임, `combat.js` 명중 판정과 과녁, `view.js` 3D 화면, `sound.js` 소리, `main.js` 입력과 진행.
+- `src/map.js` 훈련 경기장, `physics.js` 움직임, `combat.js` 명중 판정과 과녁, `view.js` 3D 화면, `sound.js` 소리, `gunsound.js` 총소리와 붕대 소리 계산(총마다 VOICE 수치), `main.js` 입력과 진행.
 - `src/weapons.js` 총기 수치표(밸런스는 여기만 고치면 됨), `throwables.js` 투척 장비, `models.js` 총 모양, `touch.js` 터치 조작과 조준 보조.
 - `src/body.js` 사람 몸과 자세, `reload.js` 무기별 장전 동작, `punch.js` 맨손 연속 공격, `bot.js` AI 상대(난이도 수치는 LEVELS), `nav.js` AI 길 찾기.
 - `src/net.js` 연결(PeerJS 공개 중개 서버 + WebRTC), `remote.js` 상대 움직임, `training.js` 훈련장.

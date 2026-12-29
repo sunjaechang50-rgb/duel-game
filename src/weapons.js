@@ -36,7 +36,18 @@ export const WEAPONS = Object.fromEntries([
   { id: 'fist', slot: 2, name: '맨손', role: '느리고 약하지만 상대를 밀쳐 내요. 몸이 가장 가벼워요.', melee: true, auto: true, mag: Infinity, reserve: 0, interval: 0.75, reload: 1,
     body: 18, head: 24, spread: 0, aimSpread: 0, bloom: 0, bloomMax: 0, moveSpread: 0, airSpread: 0, kick: 0, side: 0, speed: 100, near: 3, far: 4, fall: 1, move: 1.1, equip: 0.3, zoom: 1,
     reach: 1.95, windup: 0.16, knock: 8.5, lift: 3.6, sound: [1, 0.1, 0.1] },
+  // 손에 든 투척물. 쏘기를 누르면 던지고, 던진 뒤에는 앞서 들던 무기로 돌아간다. melee: 총알을 쓰지 않는 무기
+  { id: 'nade', slot: 3, name: '투척물', role: '들고 있다가 날아갈 길을 보며 던져요.', melee: true, thrown: true, auto: false, mag: Infinity, reserve: 0, interval: 0.5, reload: 1,
+    body: 0, head: 0, spread: 0, aimSpread: 0, bloom: 0, bloomMax: 0, moveSpread: 0, airSpread: 0, kick: 0, side: 0, speed: 100, near: 3, far: 4, fall: 1, move: 1.08, equip: 0.3, zoom: 1, sound: [1, 0.1, 0.1] },
 ].map((w) => [w.id, { ...base, ...w }]));
+
+// 쏜 뒤 다음 발까지 나는 소리 [쏜 뒤 지난 시간(초), 소리]. 마지막 소리가 나면 바로 쏠 수 있다.
+export const CYCLE = {
+  sniper: [[0.32, 'boltUp'], [0.46, 'boltBack'], [0.86, 'boltShut'], [1.3, 'ready']],
+  dmr: [[0.08, 'slam'], [0.25, 'ready']],
+  shotgun: [[0.44, 'pumpBack'], [0.7, 'pumpFwd'], [1.05, 'ready']],
+  revolver: [[0.36, 'cock']],
+};
 
 // 총을 바꿀 때: 들고 있던 것을 내리는 시간(초). 그 뒤 equip 동안 새 총을 꺼내 든다.
 export const HOLSTER = 0.16;

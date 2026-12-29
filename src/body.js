@@ -23,18 +23,19 @@ const ball = new THREE.SphereGeometry(1, 16, 12), small = new THREE.SphereGeomet
 const cone = (a, b, h, n = 14) => new THREE.CylinderGeometry(a, b, h, n), box = (w, h, d, r = 0.25) => new RoundedBoxGeometry(w, h, d, 2, Math.min(w, h, d) * r);
 const pill = (r, l) => new THREE.CapsuleGeometry(r, l, 3, 8);
 
-// 주먹 쥔 손. 손목이 원점이고 -y로 뻗는다.
-const fist = (skin, glove, y) => [
-  [box(0.07, 0.085, 0.045, 0.4), glove, [0, y - 0.045, 0.004]],
-  ...[0, 1, 2, 3].flatMap((i) => [[pill(0.0105, 0.03), i < 3 ? glove : skin, [0.026 - i * 0.0175, y - 0.092, -0.012], [1, 1, 1], [1.1, 0, 0]], [pill(0.0098, 0.024), skin, [0.026 - i * 0.0175, y - 0.082, -0.04], [1, 1, 1], [2.6, 0, 0]]]),
-  [pill(0.0125, 0.034), glove, [0.04, y - 0.05, -0.022], [1, 1, 1], [0.7, 0, -0.5]],
+// 손. 손목이 원점이고 -y로 뻗으며, 손바닥은 +z, 엄지는 s 쪽(오른손 -1, 왼손 +1)이다.
+const fist = (skin, glove, y, s) => [
+  [box(0.07, 0.085, 0.045, 0.4), glove, [0, y - 0.045, -0.004]],
+  ...[0, 1, 2, 3].flatMap((i) => [[pill(0.0105, 0.03), i < 3 ? glove : skin, [s * (0.026 - i * 0.0175), y - 0.092, 0.012], [1, 1, 1], [-1.1, 0, 0]], [pill(0.0098, 0.024), skin, [s * (0.026 - i * 0.0175), y - 0.082, 0.04], [1, 1, 1], [-2.6, 0, 0]]]),
+  [pill(0.0125, 0.034), glove, [s * 0.036, y - 0.066, 0.036], [1, 1, 1], [-0.5, 0, s * -0.9]],
 ];
-const open = (skin, glove, y) => [
+const open = (skin, glove, y, s) => [
   [box(0.078, 0.085, 0.03, 0.4), glove, [0, y - 0.045, 0]],
-  ...[0, 1, 2, 3].flatMap((i) => [[pill(0.0105, 0.034), glove, [0.028 - i * 0.0187, y - 0.108, -0.004], [1, 1, 1], [0.25, 0, 0]], [pill(0.0098, 0.028), skin, [0.028 - i * 0.0187, y - 0.142, -0.02], [1, 1, 1], [0.8, 0, 0]]]),
-  [pill(0.0125, 0.04), glove, [0.05, y - 0.055, -0.01], [1, 1, 1], [0.2, 0, 0.7]],
+  ...[0, 1, 2, 3].flatMap((i) => [[pill(0.0105, 0.034), glove, [s * (0.028 - i * 0.0187), y - 0.108, 0.004], [1, 1, 1], [-0.25, 0, 0]], [pill(0.0098, 0.028), skin, [s * (0.028 - i * 0.0187), y - 0.142, 0.02], [1, 1, 1], [-0.8, 0, 0]]]),
+  [pill(0.0125, 0.04), glove, [s * 0.05, y - 0.055, 0.01], [1, 1, 1], [-0.2, 0, s * 0.7]],
 ];
-const foreArm = (c, hand) => merge([[ball, c.cloth, [0, 0, 0], [0.043, 0.043, 0.043]], [cone(0.043, 0.033, 0.25), c.cloth, [0, -0.125, 0]], [cone(0.04, 0.036, 0.07), c.dark, [0, -0.215, 0]], [box(0.05, 0.12, 0.02), c.armor, [0, -0.11, 0.04]], ...hand(c.skin, c.dark, -0.245)]);
+// [오른팔, 왼팔]
+const foreArm = (c, hand) => [-1, 1].map((s) => merge([[ball, c.cloth, [0, 0, 0], [0.043, 0.043, 0.043]], [cone(0.043, 0.033, 0.25), c.cloth, [0, -0.125, 0]], [cone(0.04, 0.036, 0.07), c.dark, [0, -0.215, 0]], [box(0.05, 0.12, 0.02), c.armor, [0, -0.11, -0.04]], ...hand(c.skin, c.dark, -0.245, s)]));
 
 const LOOK = {
   swift: { skin: 0xd9a57f, cloth: 0x35536e, armor: 0x4fb7e8, dark: 0x1f2a35, hair: 0x2a1d18 },
@@ -73,29 +74,33 @@ function parts(id) {
 }
 const shared = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.68, metalness: 0.05 });
 const bodyMaterial = () => shared.clone();
-// 내 화면의 팔. from 팔꿈치, to 손
-export function armMesh(from, to, id = 'swift', opened = false) {
-  const m = new THREE.Mesh(parts(id)[opened ? 'foreOpen' : 'fore'], shared); aimBone(m, v3(...from), v3(...to)); m.scale.setScalar(1.12); return m;
+// 내 화면의 팔. from 팔꿈치, to 손, side 0 오른손 1 왼손, palm 손바닥이 향하는 쪽
+export function armMesh(from, to, side, palm) {
+  const m = new THREE.Mesh(parts('swift').fore[side], shared); aimArm(m, from, to, palm); m.scale.setScalar(1.12); return m;
 }
-export function aimArm(m, from, to) { aimBone(m, v3(...from), v3(...to)); }
-const D = v3(0, 0, 0);
+export function aimArm(m, from, to, palm) { aimHand(m, v3(...from), v3(...to), v3(...palm)); }
+const D = v3(0, 0, 0), X = v3(0, 0, 0), Y = v3(0, 0, 0), Z = v3(0, 0, 0), basis = new THREE.Matrix4();
 function aimBone(m, from, to) { m.position.copy(from); m.quaternion.setFromUnitVectors(DOWN, D.copy(to).sub(from).normalize()); }
+function aimHand(m, from, to, palm) {
+  Y.copy(from).sub(to).normalize(); Z.copy(palm).addScaledVector(Y, -palm.dot(Y)); if (Z.lengthSq() < 1e-4) Z.set(0, -Y.z, Y.y); Z.normalize(); X.crossVectors(Y, Z);
+  m.position.copy(from); m.quaternion.setFromRotationMatrix(basis.makeBasis(X, Y, Z));
+}
 const d1 = v3(0, 0, 0), d2 = v3(0, 0, 0), mid = v3(0, 0, 0);
 // 두 마디(l1, l2)가 a에서 b에 닿게 굽힌다. pole 쪽으로 관절이 꺾인다.
-function bend(top, low, a, b, l1, l2, pole) {
+function bend(top, low, a, b, l1, l2, pole, palm = null) {
   d1.copy(b).sub(a); const len = Math.min(d1.length(), (l1 + l2) * 0.999) || 0.001; d1.normalize();
   const x = Math.max(-l1, Math.min(l1, (l1 * l1 - l2 * l2 + len * len) / (2 * len))), h = Math.sqrt(Math.max(0, l1 * l1 - x * x));
   d2.copy(pole).addScaledVector(d1, -pole.dot(d1)).normalize();
   mid.copy(a).addScaledVector(d1, x).addScaledVector(d2, h);
   const end = b.clone().copy(a).addScaledVector(d1, len);
-  aimBone(top, a, mid); aimBone(low, mid, end); return end;
+  aimBone(top, a, mid); if (palm) aimHand(low, mid, end, palm); else aimBone(low, mid, end); return end;
 }
 
 // 내 화면의 두 팔(어깨부터 주먹까지). set(i, 손 자리, 뻗은 정도)
-export function createArms(id = 'swift') {
-  const g = new THREE.Group(), p = parts(id), S = v3(0, 0, 0), H = v3(0, 0, 0), pole = v3(0, 0, 0), K = 1.14;
-  const arm = [1, -1].map((d) => { const u = new THREE.Mesh(p.upper, shared), f = new THREE.Mesh(p.fore, shared); u.scale.setScalar(K); f.scale.setScalar(K * 1.06); g.add(u, f); return { d, u, f }; });
-  return { g, set(i, hand, drive) { const { d, u, f } = arm[i]; S.set(d * (0.21 - drive * 0.06), -0.36 + drive * 0.07, 0.06 - drive * 0.24); H.set(...hand); pole.set(d * 0.9, -1, 0.3); bend(u, f, S, H, 0.28 * K, 0.31 * K, pole); } };
+export function createArms(opened = false, id = 'swift') {
+  const g = new THREE.Group(), p = parts(id), S = v3(0, 0, 0), H = v3(0, 0, 0), pole = v3(0, 0, 0), Q = v3(0, 0, 0), K = 1.14;
+  const arm = [1, -1].map((d, i) => { const u = new THREE.Mesh(p.upper, shared), f = new THREE.Mesh(p[opened ? 'foreOpen' : 'fore'][i], shared); u.scale.setScalar(K); f.scale.setScalar(K * 1.06); g.add(u, f); return { d, u, f }; });
+  return { g, set(i, hand, drive, palm) { const { d, u, f } = arm[i]; S.set(d * (0.21 - drive * 0.06), -0.36 + drive * 0.07, 0.06 - drive * 0.24); H.set(...hand); pole.set(d * 0.9, -1, 0.3); bend(u, f, S, H, 0.28 * K, 0.31 * K, pole, Q.set(...palm)); } };
 }
 // createGun(id, hands): models.js의 총 모양. look: 영웅 이름 또는 'plain', 'armed'(과녁)
 const dead0 = (r) => r.hp <= 0;
@@ -105,15 +110,15 @@ export function createBody(createGun, look = null, applyReload = null) {
   const mesh = (parent) => { const m = new THREE.Mesh(empty, mat); m.castShadow = true; m.receiveShadow = true; parent.add(m); return m; };
   const b = { pelvis: mesh(g), chest: mesh(upper), head: mesh(upper), ua: [mesh(upper), mesh(upper)], fa: [mesh(upper), mesh(upper)], th: [mesh(g), mesh(g)], ca: [mesh(g), mesh(g)], ft: [mesh(g), mesh(g)] };
   let dressed = null, opened = false;
-  const dress = (id) => { if (dressed === id) return; dressed = id; const p = parts(id); for (const k of ['pelvis', 'chest', 'head']) b[k].geometry = p[k]; for (const i of [0, 1]) { b.ua[i].geometry = p.upper; b.fa[i].geometry = p.fore; b.th[i].geometry = p.thigh; b.ca[i].geometry = p.calf; b.ft[i].geometry = p.foot; } opened = false; };
-  const grab = (on) => { if (opened === on) return; opened = on; for (const m of b.fa) m.geometry = parts(dressed)[on ? 'foreOpen' : 'fore']; };
+  const dress = (id) => { if (dressed === id) return; dressed = id; const p = parts(id); for (const k of ['pelvis', 'chest', 'head']) b[k].geometry = p[k]; for (const i of [0, 1]) { b.ua[i].geometry = p.upper; b.fa[i].geometry = p.fore[i]; b.th[i].geometry = p.thigh; b.ca[i].geometry = p.calf; b.ft[i].geometry = p.foot; } opened = false; };
+  const grab = (on) => { if (opened === on) return; opened = on; b.fa.forEach((m, i) => { m.geometry = parts(dressed)[on ? 'foreOpen' : 'fore'][i]; }); };
   const item = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.05, 0.16, 14), new THREE.MeshStandardMaterial({ color: 0x3fc4ff, emissive: 0x3fc4ff, emissiveIntensity: 0.5 })); upper.add(item);
   const guns = {}; let gun = null, held;
   const hold = (id) => { if (held === id) return; held = id; s.draw = 1; for (const m of Object.values(guns)) m.visible = false; gun = null; if (!id || id === 'fist') return; gun = guns[id] ??= createGun(id, false); gun.scale.setScalar(0.82); gun.position.set(0.07, 0.03, -0.3); gun.visible = true; pivot.add(gun); gun.traverse((o) => { o.castShadow = true; }); };
   const s = { crouch: 0, slide: 0, run: 0, climb: 0, busy: 0, air: 0, fall: 0, draw: 0, phase: 0, mx: 0, mz: 0, speed: 0, x: null, z: 0, y: 0, vy: 0, t: 0, lean: 0, punch: 0, hand: 0, hits: 0, load: 0, tip: [0, 0, 0] };
-  const side = [1, -1], J = v3(0, 0, 0), T = v3(0, 0, 0), T2 = v3(0, 0, 0), pole = v3(0, 0, 0);
+  const side = [1, -1], J = v3(0, 0, 0), T = v3(0, 0, 0), T2 = v3(0, 0, 0), pole = v3(0, 0, 0), palm = v3(0, 0, 0);
   return { g, mat, update(r, dt) {
-    dress(look || r.hero); hold(r.w); s.t += dt;
+    dress(look || r.hero); hold(r.w); if (r.w === 'nade') gun.userData.setKind(r.pouch); s.t += dt;
     // 지난 위치와 비교해 어느 쪽으로 얼마나 빨리 가는지 안다
     if (s.x === null || Math.hypot(r.x - s.x, r.z - s.z) > 3) { s.x = r.x; s.z = r.z; s.y = r.y; }
     if (dt > 0) {
@@ -154,7 +159,10 @@ export function createBody(createGun, look = null, applyReload = null) {
       if (climb > 0.01) { const w = Math.sin(s.t * 11 + i * Math.PI); T2.set(d * 0.17, r.mantling ? 0.1 : 0.72 + w * 0.16, -0.3 - Math.max(0, w) * 0.04); T.lerp(T2, climb); }
       if (busy > 0.01) { const a = s.t * 6; T2.set(i ? -0.05 + Math.sin(a) * 0.05 : 0.1, i ? 0.25 + Math.cos(a) * 0.05 : 0.2, -0.31); T.lerp(T2, busy); }
       J.set(d * 0.187 * Math.cos(twist), 0.425 + breathe, d * 0.187 * -Math.sin(twist)); pole.set(d * 0.55, -1, 0.35);
-      bend(b.ua[i], b.fa[i], J, T, 0.28, 0.31, pole);
+      // 손바닥 방향: 오른손은 손잡이를 안쪽으로 쥐고, 왼손은 총 아래를 받친다
+      if (boxing) palm.set(...boxing.palms[i]); else if (gun && i && !pose && !gun.userData.small) palm.set(0.4, 1, 0); else palm.set(-d, i ? 0.25 : 0, 0);
+      if (climb > 0.01) palm.lerp(T2.set(0, r.mantling ? -1 : 0, -1), climb);
+      bend(b.ua[i], b.fa[i], J, T, 0.28, 0.31, pole, palm);
     });
     // 다리
     side.forEach((d, i) => {

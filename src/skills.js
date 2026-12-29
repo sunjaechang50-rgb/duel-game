@@ -14,9 +14,9 @@ export const isHero = (id) => typeof id === 'string' && Object.hasOwn(HEROES, id
 
 // windup은 상대가 보고 대처할 수 있는 준비 시간(초)
 export const SKILLS = {
-  wire: { name: '와이어', role: '26m 안의 벽이나 지붕에 줄을 걸어요. 달리던 속도에 당기는 힘이 더해져 휘어 날아가고, 점프로 놓으면 그대로 날아가요. 맞으면 끊겨요.', cooldown: 14, windup: 0.2, min: 3, range: 26, pull: 40, top: 16, sag: 0.55, time: 2.2 },
+  wire: { name: '와이어', role: '26m 안의 벽이나 지붕에 줄을 걸어요. 달리던 속도에 당기는 힘이 더해져 휘어 날아가고, 점프로 놓으면 그대로 날아가요. 맞으면 끊겨요.', cooldown: 14, windup: 0.2, min: 3, range: 26, pull: 27, top: 20, sag: 0.6, slack: 1.2, time: 2.7 },
   // 얼음 기둥 n개. w 폭, d 두께, h 높이, hp는 기둥 하나의 내구도
-  wall: { name: '얼음 장벽', role: '두꺼운 얼음 기둥 5개를 순식간에 세워요. 사람, 총알, 투척물을 모두 막고, 기둥마다 따로 부서져요.', cooldown: 18, windup: 0.15, n: 5, w: 1.05, d: 0.8, h: 2.8, hp: 115, time: 7, ahead: 2.2 },
+  wall: { name: '얼음 장벽', role: '두꺼운 얼음 기둥 5개를 순식간에 세워요. 사람, 총알, 투척물을 모두 막고, 기둥마다 따로 부서져요. 자리를 미리 보고, 쏘기로 세우거나 조준으로 취소해요.', cooldown: 18, windup: 0.15, n: 5, w: 1.05, d: 0.8, h: 2.8, hp: 115, time: 7, ahead: 2.2, far: 9 },
   dash: { name: '돌진', role: '잠깐 웅크렸다가 5m를 돌진하며 보호막을 20 채워요. 피해는 없지만, 부딪힌 상대는 느려지고 회복이 끊겨요.', cooldown: 12, windup: 0.18, dist: 5, speed: 22, slow: 1.2, shield: 20 },
 };
 export const SLOWED = 0.55;                                      // 돌진에 맞았을 때의 속도 배율
@@ -58,9 +58,9 @@ export function stepSkill(s, p, dt, cut = false) {
     out.force = [s.dir[0] * k.speed, null, s.dir[1] * k.speed];
     return out;
   }
-  // 줄은 짧아지기만 한다. 실제 움직임은 stepPlayer가 지금 속도, 당기는 힘, 중력을 더해 계산한다
+  // 줄은 짧아지기만 하고, 조금(slack) 늘어나는 탄력이 있다. 실제 움직임은 stepPlayer가 지금 속도, 당기는 힘, 중력을 더해 계산한다
   const len = Math.hypot(s.anchor[0] - p.x, s.anchor[1] - p.y - 0.9, s.anchor[2] - p.z);
-  s.len = Math.min(s.len, len); s.stuck = Math.hypot(p.vx, p.vy, p.vz) < 2.5 ? s.stuck + dt : 0;
+  s.len = Math.min(s.len, len + k.slack); s.stuck = Math.hypot(p.vx, p.vy, p.vz) < 2.5 ? s.stuck + dt : 0;
   if (len < 1.5) p.vy = Math.max(p.vy, 4.5);                     // 건 곳에 닿으면 난간을 짚을 만큼만 떠오른다
   if (s.t <= 0 || len < 1.5 || s.stuck > 0.15) { end(); return out; }      // 놓은 뒤에도 속도가 이어진다
   out.rope = { anchor: s.anchor, len: s.len, pull: k.pull, top: k.top, sag: k.sag };
@@ -69,10 +69,16 @@ export function stepSkill(s, p, dt, cut = false) {
 
 // 얼음 장벽. 기둥 하나하나가 따로 부서지는 방벽이고, solids.barriers에 들어간다.
 // 두 컴퓨터가 같은 자리 정보로 같은 기둥을 만들고, 각자 준 피해를 서로 알려 준다. id는 8의 배수
-export function wallSpot(p, solids, id) {
-  const k = SKILLS.wall, x = p.x - Math.sin(p.yaw) * k.ahead, z = p.z - Math.cos(p.yaw) * k.ahead;
-  const down = rayWorld([p.x, p.y + 0.5, p.z], [0, -1, 0], solids);
-  return { id, x, y: p.y + 0.5 - (down ? down.t : 0.5), z, yaw: Math.atan2(Math.sin(p.yaw), Math.cos(p.yaw)) };
+export function wallSpot(p, solids, id, ahead = SKILLS.wall.ahead) {
+  const x = p.x - Math.sin(p.yaw) * ahead, z = p.z - Math.cos(p.yaw) * ahead, from = ahead > SKILLS.wall.ahead ? 1.4 : 0.5, at = from > 1 ? [x, p.y + from, z] : [p.x, p.y + from, p.z];
+  const down = rayWorld(at, [0, -1, 0], solids);
+  return { id, x, y: p.y + from - (down ? down.t : from), z, yaw: Math.atan2(Math.sin(p.yaw), Math.cos(p.yaw)) };
+}
+// 바라보는 바닥까지의 거리. 가까이는 ahead, 멀리는 far까지, 벽 앞에서 멈춘다
+export function wallAhead(p, eyeHeight, solids) {
+  const k = SKILLS.wall, want = p.pitch < -0.02 ? Math.min(k.far, eyeHeight / Math.tan(-p.pitch)) : k.far;
+  const h = rayWorld([p.x, p.y + 1, p.z], [-Math.sin(p.yaw), 0, -Math.cos(p.yaw)], solids);
+  return Math.max(k.ahead, Math.min(want, h ? h.t - 0.5 : k.far));
 }
 export function createWall(q, solids, mine) {
   const k = SKILLS.wall, list = [];

@@ -34,6 +34,7 @@ dt{font-weight:700}dd{margin:0;color:#c3ccd3}
 #cross i:nth-child(1),#cross i:nth-child(2){width:2px;height:8px;left:-1px}
 #cross i:nth-child(3),#cross i:nth-child(4){width:8px;height:2px;top:-1px}
 #cross i:nth-child(1){bottom:var(--gap)}#cross i:nth-child(2){top:var(--gap)}#cross i:nth-child(3){right:var(--gap)}#cross i:nth-child(4){left:var(--gap)}
+#scope::after{content:'';position:absolute;left:50%;top:50%;width:9px;height:9px;margin:-4.5px;border-radius:50%;background:#ff3b28;box-shadow:0 0 8px #ff3b28}#scope.wait::after{background:none;box-shadow:inset 0 0 0 1.5px #000a}#cross.wait i{opacity:.35}#dot.wait{background:#fff8}
 #dot{width:5px;height:5px;margin:-2.5px;border-radius:50%;background:#ff5a3c;opacity:0}
 #hit{width:30px;height:30px;margin:-15px;opacity:0;color:#fff}#hit.head{color:var(--sun)}#hit.down{color:#ff6b52}
 #hit svg{display:block}
@@ -129,7 +130,7 @@ body:not([data-mode=range]):not(.editing) [data-b=challenge]{display:none}
   <div id="keys">Esc 메뉴 · T 기록 지우기</div>
   <div id="stats"><span><b id="downs">0</b>쓰러뜨림</span><span><b id="acc">-</b>명중률</span><span><b id="heads">0</b>머리 명중</span><span><b id="deaths">0</b>쓰러짐</span></div>
   <div id="vitals">
-    <div id="slots"><span id="cell-slot" style="--c:#3fc4ff"><kbd id="cell-key">Q</kbd>에너지 셀 <b id="cell-n">0</b></span><span id="bandage-slot" style="--c:#6ed088"><kbd id="bandage-key">E</kbd>붕대 <b id="bandage-n">0</b></span><span id="skill-slot" style="--c:#f0b64a"><kbd id="skill-key">C</kbd><i id="skill-name"></i> <b id="skill-n"></b></span></div>
+    <div id="slots"><span id="cell-slot" style="--c:#3fc4ff"><kbd id="cell-key">Q</kbd>에너지 셀 <b id="cell-n">0</b></span><span id="bandage-slot" style="--c:#6ed088"><kbd id="bandage-key">F</kbd>붕대 <b id="bandage-n">0</b></span><span id="skill-slot" style="--c:#f0b64a"><kbd id="skill-key">E</kbd><i id="skill-name"></i> <b id="skill-n"></b></span></div>
     <div><div class="row"><span>보호막</span><div class="track"><i id="shield"></i></div><b id="shield-n">100</b></div>
     <div class="row"><span>체력</span><div class="track"><i id="hp"></i></div><b id="hp-n">100</b></div></div>
   </div>
@@ -197,6 +198,9 @@ body:not([data-mode=range]):not(.editing) [data-b=challenge]{display:none}
     <button id="edit-buttons">버튼 크기와 위치 바꾸기</button>
     <label class="check2"><input id="assist" type="checkbox">터치 조준 보조</label>
     <h2>컴퓨터 키</h2>
+    <div class="two"><button class="pick" data-run="hold"><strong>누르는 동안 달리기</strong><small>떼면 걸어요</small></button><button class="pick" data-run="toggle"><strong>누를 때마다 전환</strong><small>한 번 누르면 계속 달려요</small></button></div>
+    <label class="check"><input id="full" type="checkbox">컴퓨터에서 전체 화면으로 하기</label>
+    <p>전체 화면이 아니면 Ctrl과 W를 함께 눌렀을 때 창이 닫힐 수 있어요. Shift를 다섯 번 연달아 눌러 Windows의 고정 키 창이 뜨면 "아니요"를 고르세요.</p>
     <p id="key-note" role="status"></p>
     <div id="key-list"></div>
     <button id="keys-reset">처음 키로 되돌리기</button>

@@ -1,4 +1,5 @@
-// 소리 파일 없이 브라우저에서 직접 합성한다.
+// 소리 파일 없이 브라우저에서 직접 합성한다. 총과 기계, 천 소리는 gunsound.js에서 파형을 미리 계산해 둔다.
+import { VOICE, isClick, renderClick, renderShot, renderTear, renderWrap } from './gunsound.js';
 let ctx, master, noise, volume = 0.5, out = null;
 
 export function unlock() {
@@ -14,7 +15,30 @@ export function unlock() {
     for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
   }
   if (ctx.state === 'suspended') ctx.resume();
+  warm();
 }
+// 같은 소리도 여러 벌 만들어 번갈아 쓴다. 메뉴에 있는 동안 조금씩 미리 계산한다.
+const RATE = 44100, made = new Map();
+function takes(name, n, render) {
+  let list = made.get(name); if (!list) made.set(name, list = { n, at: 0, bufs: [], render });
+  return list;
+}
+function fill(list) { const d = list.render(), b = ctx.createBuffer(1, d.length, RATE); b.copyToChannel(d, 0); list.bufs.push(b); }
+const shotTakes = (id) => takes(`shot-${id}`, 3, () => renderShot(id, RATE)), wrapTakes = () => takes('wrap', 4, () => renderWrap(RATE));
+let warming = false;
+function warm() {
+  if (warming) return; warming = true;
+  const todo = [...Object.keys(VOICE).map(shotTakes), wrapTakes()];
+  const next = () => { const q = todo.find((l) => l.bufs.length < l.n); if (q) { fill(q); setTimeout(next, 30); } }; setTimeout(next, 60);
+}
+// dist: 멀수록 높은 소리가 먼저 사라진다(m)
+function play(list, gain, dist = 0, rate = 1) {
+  if (!ctx) return; if (!list.bufs.length) fill(list);
+  const s = ctx.createBufferSource(), g = ctx.createGain(); s.buffer = list.bufs[list.at++ % list.bufs.length]; s.playbackRate.value = rate * (0.98 + Math.random() * 0.04); g.gain.value = gain;
+  if (dist > 4) { const f = ctx.createBiquadFilter(); f.type = 'lowpass'; f.frequency.value = Math.max(900, 16000 * Math.exp(-dist / 22)); s.connect(f).connect(g); } else s.connect(g);
+  g.connect(out || master); s.start();
+}
+const click = (kind, gain = 0.5) => play(takes(`click-${kind}`, 2, () => renderClick(kind, RATE)), gain);
 export function setVolume(v) { volume = v; if (master) master.gain.value = v; }
 
 function env(gain, dur, at = 0) {
@@ -47,9 +71,9 @@ export function spatial(pan, vol, play) {
 }
 
 export const sfx = {
-  // 회복 소리. 에너지 셀은 점점 높아지는 전기음, 붕대는 천을 감는 소리. k는 진행 정도(0~1)
+  // 회복 소리. 에너지 셀은 점점 높아지는 전기음, 붕대는 한 바퀴씩 감는 소리. k는 진행 정도(0~1)
   heal(kind, k) {
-    if (kind === 'bandage') { hiss(0.5, 0.2, 'bandpass', 1500 + k * 500, 0, 3200); hiss(0.3, 0.08, 'highpass', 3000, 0.2); tone(0.12, 0.1, 'triangle', 300 + k * 120, 260, 0.2); }
+    if (kind === 'bandage') play(wrapTakes(), 0.95, 0, 0.94 + k * 0.14);
     else { tone(0.26, 0.34, 'triangle', 320 + k * 620, 420 + k * 700); tone(0.08, 0.34, 'sawtooth', 640 + k * 1240, 860 + k * 1400); }
   },
   footstep(loud) { hiss(loud ? 0.55 : 0.3, 0.09, 'lowpass', 750); tone(loud ? 0.3 : 0.12, 0.07, 'sine', 120, 60); },
@@ -71,31 +95,27 @@ export const sfx = {
   go() { tone(0.35, 0.4, 'triangle', 880, 880); tone(0.2, 0.4, 'square', 440, 440); },
   win() { for (const [i, f] of [523, 659, 784, 1047].entries()) tone(0.28, 0.3, 'triangle', f, f, i * 0.12); },
   lose() { for (const [i, f] of [440, 370, 294].entries()) tone(0.28, 0.35, 'triangle', f, f * 0.98, i * 0.17); },
-  // [높낮이, 길이, 크기]는 weapons.js에 있다. far: 상대가 쏜 소리는 작게
-  shot([pitch, len, gain], far = 1) { hiss(gain * far, len, 'lowpass', 5200 * pitch, 0, 480 * pitch); tone(gain * 0.9 * far, len * 0.7, 'triangle', 190 * pitch, 46 * pitch); hiss(gain * 0.22 * far, len * 2.2, 'bandpass', 900 * pitch, 0.02); },
+  // 상대의 총소리는 far로 작게, dist로 멀게 들린다
+  shot(id, far = 1, dist = 0) { play(shotTakes(id), 1.15 * far, dist); },
+  // 노리쇠, 펌프, 다음 발이 준비된 소리
+  click(kind, gain) { click(kind, gain); },
+  tear() { play(takes('tear', 2, () => renderTear(RATE)), 0.9); },
   swap() { hiss(0.2, 0.07, 'bandpass', 1500); hiss(0.2, 0.05, 'bandpass', 2300, 0.12); },
-  shell() { hiss(0.3, 0.05, 'bandpass', 1500); },
+  shell() { click('shell', 0.6); },
   toss() { hiss(0.16, 0.18, 'bandpass', 700); },
   boom() { hiss(0.95, 0.9, 'lowpass', 1800, 0, 90); tone(0.9, 0.5, 'sine', 110, 28); },
   bang() { hiss(0.8, 0.18, 'highpass', 1500); },
   ring(k) { tone(0.22 * k, 2.4 * k + 0.1, 'sine', 3400, 3300); },
   gas() { hiss(0.3, 1.4, 'highpass', 2600); },
   burn() { hiss(0.4, 1.2, 'lowpass', 1200, 0, 300); },
-  empty() { hiss(0.2, 0.03, 'highpass', 3000); },
+  empty() { click('slam', 0.18); },
   hit() { tone(0.22, 0.06, 'square', 950, 700); },
   head() { tone(0.3, 0.16, 'triangle', 1900, 1500); tone(0.16, 0.1, 'square', 950, 800); },
   down() { tone(0.3, 0.12, 'triangle', 620, 620); tone(0.3, 0.22, 'triangle', 930, 930, 0.08); },
-  reload(t = 1.6) { hiss(0.25, 0.05, 'bandpass', 1800, t * 0.1); hiss(0.3, 0.06, 'bandpass', 1200, t * 0.55); hiss(0.35, 0.05, 'bandpass', 2400, t * 0.88); },
-  enemy() { hiss(0.22, 0.12, 'lowpass', 2600, 0, 400); tone(0.14, 0.08, 'triangle', 150, 60); },
+  reload() { click('out', 0.5); hiss(0.2, 0.05, 'bandpass', 1500, 0.2); },
+  enemy() { play(shotTakes('ar'), 0.4, 26); },
   // 장전하는 소리. 탄창 빼기, 끼우기, 노리쇠, 덮개, 탄띠, 쏟아지는 탄피
-  part(kind) {
-    if (kind === 'out') { hiss(0.28, 0.05, 'bandpass', 1700); hiss(0.14, 0.12, 'bandpass', 700, 0.03); }
-    else if (kind === 'in') { hiss(0.38, 0.05, 'bandpass', 1100); tone(0.2, 0.05, 'square', 190, 90); }
-    else if (kind === 'bolt') { hiss(0.3, 0.05, 'bandpass', 2300); hiss(0.36, 0.05, 'bandpass', 1500, 0.09); }
-    else if (kind === 'lid') { hiss(0.3, 0.06, 'bandpass', 900); tone(0.12, 0.05, 'triangle', 420, 240); }
-    else if (kind === 'belt') { for (let i = 0; i < 4; i++) hiss(0.18, 0.03, 'bandpass', 3000, i * 0.05); }
-    else for (let i = 0; i < 6; i++) tone(0.07, 0.09, 'triangle', 2300 + i * 170, 1900, i * 0.035);
-  },
+  part(kind) { click(isClick(kind) ? kind : 'out', 0.55); },
   hurtShield() { tone(0.22, 0.12, 'sawtooth', 520, 260); },
   hurt() { tone(0.4, 0.14, 'sine', 170, 70); hiss(0.2, 0.08, 'lowpass', 900); },
   // 보호막: 맞으면 맑은 전기음, 깨지면 낮은 충격 뒤에 유리가 쏟아지는 소리
@@ -104,7 +124,7 @@ export const sfx = {
   dead() { tone(0.4, 0.6, 'triangle', 300, 60); },
   respawn() { tone(0.2, 0.15, 'triangle', 440, 440); tone(0.2, 0.25, 'triangle', 660, 660, 0.12); },
   pickup() { tone(0.2, 0.07, 'triangle', 700, 700); tone(0.2, 0.12, 'triangle', 1050, 1050, 0.06); },
-  use() { hiss(0.15, 0.2, 'bandpass', 1500); },
+  use(kind) { if (kind === 'bandage') play(wrapTakes(), 0.5, 0, 1.2); else hiss(0.15, 0.2, 'bandpass', 1500); },
   healed() { tone(0.22, 0.12, 'sine', 520, 780); tone(0.22, 0.2, 'sine', 780, 1040, 0.1); },
   no() { tone(0.15, 0.1, 'square', 200, 180); },
   jump() { hiss(0.1, 0.12, 'bandpass', 500); },

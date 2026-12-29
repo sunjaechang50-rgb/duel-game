@@ -4,8 +4,8 @@ import { RenderPass } from 'three/examples/jsm/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/examples/jsm/postprocessing/UnrealBloomPass.js';
 import { OutputPass } from 'three/examples/jsm/postprocessing/OutputPass.js';
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
-import { applyReload, createGunModel } from './models.js';
-import { armMesh, createBody } from './body.js';
+import { THROW_COLOR, applyReload, createGunModel } from './models.js';
+import { createArms, createBody } from './body.js';
 import { material, tileOf } from './materials.js';
 import { THEMES, buildScenery, createSky, jitter } from './scenery.js';
 import { SKILLS } from './skills.js';
@@ -106,16 +106,17 @@ export function createView(canvas) {
     m.visible = true; gun.add(m); gun.userData = m.userData; flash.position.set(0, 0.012, m.userData.muzzle - 0.06);
   }
   setGun('ar');
-  // 벽을 탈 때 보이는 두 팔. 번갈아 짚고 올라가다가 끝에서는 두 손으로 밀어 올린다
-  const arms = new THREE.Group(), grip = [1, -1].map((d) => { const a = armMesh([0, 0, 0], [0, 0.29, 0], 'swift', true), h = new THREE.Group(); h.add(a); arms.add(h); h.userData.d = d; return h; }); arms.visible = false; gunScene.add(arms);
-  let climbing = 0, clamber = 0;
-  function showClimb(on, mantling, t, dt) {
-    climbing += ((on ? 1 : 0) - climbing) * Math.min(1, dt * (on ? 16 : 9)); clamber += ((on && mantling ? 1 : 0) - clamber) * Math.min(1, dt * 12);
-    arms.visible = climbing > 0.03;
-    for (const h of grip) {
-      const d = h.userData.d, w = Math.sin(t * 11 + (d > 0 ? 0 : Math.PI)), y = (-0.36 + w * 0.12) * (1 - clamber) + (-0.5) * clamber;
-      h.position.set(d * (0.17 + clamber * 0.05), y - (1 - climbing) * 0.4, -0.52 - Math.max(0, w) * 0.06 * (1 - clamber)); h.rotation.set(-0.35 - clamber * 0.75 + w * 0.12 * (1 - clamber), 0, d * (0.12 + clamber * 0.35));
-    }
+  // 벽을 탈 때 보이는 두 팔. 번갈아 짚고 오르다가, 끝에서는 두 손으로 모서리를 짚고 몸을 밀어 올린다. k: 넘어가는 정도(0~1), 아직이면 null
+  const arms = createArms(true); arms.g.visible = false; gunScene.add(arms.g);
+  let climbing = 0, clamber = 0, ledge = 0;
+  function showClimb(on, k, t, dt) {
+    climbing += ((on ? 1 : 0) - climbing) * Math.min(1, dt * (on ? 18 : 10)); clamber += ((on && k !== null ? 1 : 0) - clamber) * Math.min(1, dt * 26); if (k !== null) ledge = k;
+    arms.g.visible = climbing > 0.03; if (!arms.g.visible) return;
+    [1, -1].forEach((d, i) => {
+      const w = Math.sin(t * 12 + i * Math.PI), up = [d * 0.17, 0.02 + w * 0.17, -0.42 - Math.max(0, Math.cos(t * 12 + i * Math.PI)) * -0.07], e = ledge * ledge * (3 - 2 * ledge), push = [d * (0.2 + e * 0.05), 0.03 - e * 0.42, -0.4 + e * 0.12];
+      const at = up.map((v, j) => v + (push[j] - v) * clamber); at[1] -= (1 - climbing) * 0.6;
+      arms.set(i, at, 0.55 * (1 - clamber * e), [0, -clamber, -1 + clamber * 0.7]);
+    });
   }
 
   // 총알 자국과 불꽃, 탄 궤적
@@ -163,6 +164,12 @@ export function createView(canvas) {
   }
   // 와이어(0 나, 1 상대), 방벽, 좁아지는 구역
   const wires = [0xbfe9ff, 0xff8a6a].map((color) => { const m = new THREE.Mesh(new THREE.CylinderGeometry(0.022, 0.022, 1, 6).rotateX(Math.PI / 2), new THREE.MeshBasicMaterial({ color })); m.visible = false; scene.add(m); return m; });
+  // 얼음 장벽을 세울 자리 미리보기, 투척물이 날아갈 길
+  const ghost = new THREE.Group(), ghostMat = new THREE.MeshBasicMaterial({ color: 0x8fdcff, transparent: true, opacity: 0.32, depthWrite: false }); ghost.visible = false; scene.add(ghost);
+  for (let i = 0; i < SKILLS.wall.n; i++) { const m = new THREE.Mesh(new THREE.BoxGeometry(SKILLS.wall.w * 0.96, SKILLS.wall.h, SKILLS.wall.d), ghostMat), l = new THREE.LineSegments(new THREE.EdgesGeometry(m.geometry), new THREE.LineBasicMaterial({ color: 0xd6f4ff })); m.add(l); ghost.add(m); }
+  function showGhost(list, ok = true) { ghost.visible = !!list; if (!list) return; ghostMat.color.setHex(ok ? 0x8fdcff : 0xff7a5c); ghost.children.forEach((m, i) => { const b = list[i]; m.visible = !!b; if (b) { m.position.set(b.x, b.y + SKILLS.wall.h / 2, b.z); m.rotation.y = b.yaw; } }); }
+  const arcDots = Array.from({ length: 36 }, (_, i) => { const m = new THREE.Mesh(new THREE.SphereGeometry(0.035, 8, 6), new THREE.MeshBasicMaterial({ color: 0xffd23f, transparent: true, opacity: 0.9 - i * 0.012 })); m.visible = false; scene.add(m); return m; });
+  function showArc(points) { arcDots.forEach((m, i) => { const p = points && points[i]; m.visible = !!p; if (p) { m.position.fromArray(p); m.scale.setScalar(Math.max(0.5, m.position.distanceTo(camera.position) * 0.26) * (i === points.length - 1 ? 2.2 : 1)); } }); }
   function setWire(i, from, to) {
     const m = wires[i]; m.visible = !!(from && to); if (!m.visible) return;
     const a = new THREE.Vector3().fromArray(from), b = new THREE.Vector3().fromArray(to); m.scale.z = a.distanceTo(b); m.position.copy(a).lerp(b, 0.5); m.lookAt(b);
@@ -267,7 +274,7 @@ export function createView(canvas) {
   addEventListener('resize', resize); resize();
 
   return {
-    scene, camera, gun, flash, showClimb, setGun, setWire, setZone, showBarriers,
+    scene, camera, gun, flash, showClimb, setGun, showGhost, showArc, setWire, setZone, showBarriers,
     handPoint: () => new THREE.Vector3(-0.22, -0.25, -0.5).applyEuler(camera.rotation).add(camera.position).toArray(), showBullets, showThrown, explode, loadLevel, burst, guard, slam, mark, tracer, stepFx,
     setQuality(ratio, high, shadow) {
       post = high; renderer.setPixelRatio(ratio);
@@ -283,7 +290,6 @@ export function createView(canvas) {
   };
 }
 
-const THROW_COLOR = { frag: 0x55663a, smoke: 0xaeb6bb, flash: 0xf4efe4, tear: 0xb7c23e, fire: 0xe0664f };
 let puff = null;
 function puffTexture() {
   if (puff) return puff;

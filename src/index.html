@@ -104,6 +104,7 @@ body:not([data-mode=range]):not(.editing) [data-b=challenge]{display:none}
 .five{grid-template-columns:repeat(5,1fr)}.five .pick strong{font-size:20px}.five small{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%}.four{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}
 .name{white-space:nowrap;display:flex;gap:12px;align-items:center}.name input,#code-in{user-select:text}.name input{font:inherit;padding:8px 10px;border:2px solid #42596f;border-radius:6px;background:#0f171f;color:var(--paper)}
 #key-list{display:grid;grid-template-columns:1fr 150px;gap:6px 12px;align-items:center;font-size:15px}#key-list button{padding:8px;font-size:14px}#key-list .wait{background:var(--sun);color:var(--ink)}#key-list .none{background:#7a3a34}
+#credits{font-size:13px;line-height:1.6;opacity:.85}#credits summary{cursor:pointer;padding:6px 0}#credits ul{margin:4px 0;padding-left:18px}#credits a{color:inherit}
 #key-note{min-height:1.6em;color:var(--sun)}
 #editor{position:fixed;left:50%;top:3%;transform:translateX(-50%);display:none;gap:8px 14px;align-items:center;justify-content:center;flex-wrap:wrap;width:min(400px,60vw);padding:12px;border-radius:8px;background:var(--ink);font-size:14px;z-index:3}.editing #editor{display:flex}
 #editor strong{width:100%;text-align:center;font-size:16px}#editor input{width:110px;vertical-align:middle}#editor button{padding:8px 14px;font-size:14px}#editor #edit-done{background:var(--sun);color:var(--ink)}
@@ -205,6 +206,7 @@ body:not([data-mode=range]):not(.editing) [data-b=challenge]{display:none}
     <div id="key-list"></div>
     <button id="keys-reset">처음 키로 되돌리기</button>
     <button id="settings-done" class="main">설정 닫기</button>
+    <details id="credits"><summary>가져온 자료</summary><ul><li>권총, 기관단총, 리볼버 소리: The Pit (<a href="https://www.youtube.com/watch?v=EBEybrgF-6o" target="_blank" rel="noopener">원본 영상</a>), <a href="https://freesound.org/s/884761/" target="_blank" rel="noopener">TT-33 Shot (5)</a> by smill.and.welson, <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a>, 높낮이와 길이를 바꿈</li><li>붕대 감는 소리: <a href="https://freesound.org/s/796015/" target="_blank" rel="noopener">Bandage Wrap Heal 2</a> by Frostnox, <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a>, 크기와 높낮이를 바꿈</li><li>나머지 총소리: <a href="https://freesound.org/s/881733/" target="_blank" rel="noopener">An M16 Assault Rifle being shot once with crackly tail</a> by serøutōnin//deprivəd, CC0</li><li>붕대 뜯는 소리: <a href="https://freesound.org/s/800275/" target="_blank" rel="noopener">Tape Bandages Rip</a> by SecureSubset, CC0</li><li>총 모양: <a href="https://quaternius.com" target="_blank" rel="noopener">Quaternius</a>, Ultimate Gun Pack, CC0</li></ul></details>
   </section>
   <section id="wait" hidden><p id="wait-msg"></p><div id="code"></div><button id="copy" hidden>코드 복사</button><button id="cancel">취소</button></section>
   <section id="room" hidden><h2 id="room-title"></h2><p id="room-desc"></p><button id="start" class="main">시작하기</button>

@@ -13,3 +13,8 @@
 
 ## 가져온 자료
 - 총 모양(`src/gunmesh.js`): Quaternius, Ultimate Gun Pack (2019), CC0 1.0. `tools/bake-guns.py`로 만든다.
+- 돌격소총 소리: "An M16 Assault Rifle being shot once with crackly tail", serøutōnin//deprivəd, https://freesound.org/s/881733/, CC0 1.0. 경기관총, 지정사수소총, 저격소총, 산탄총 소리도 이것의 높낮이와 길이를 바꿔 만든다.
+- 권총 소리: The Pit (https://www.youtube.com/watch?v=EBEybrgF-6o), "TT-33 Shot (5)", smill.and.welson, https://freesound.org/s/884761/, CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/). 기관단총, 리볼버 소리도 이것의 높낮이와 길이를 바꿔 만든다.
+- 붕대 감는 소리: "Bandage Wrap Heal 2", Frostnox, https://freesound.org/s/796015/, CC BY 4.0. 크기와 높낮이를 바꿔 쓴다.
+- 붕대 뜯는 소리: "Tape Bandages Rip", SecureSubset, https://freesound.org/s/800275/, CC0 1.0. 일부만 잘라 쓴다.
+CC BY 소리를 쓰는 동안에는 게임 설정 화면의 "가져온 자료"에 있는 출처 표시를 지우면 안 된다.

@@ -152,3 +152,10 @@ test('과녁은 밀리고 끌려오며, 벽에 막히고, 잠시 뒤 제자리�
   shoveTarget(t, 0, 8.5, 3.6); t.stun = 0.6; const far = run(1); assert(far > 1.5 && t.z < -1.5 && t.z > -2.4, `${t.z}`); run(4); assert.deepEqual([t.x, t.y, t.z], [0, 0, 0]);
   t.stun = 1; pullTarget(t, { x: 0, z: 10 }, SKILLS.hook); run(0.4); assert(t.z > 3.5 && t.z < 4.6, `${t.z}`); run(5); assert.equal(t.z, 0);
 });
+
+test('점프대: 가던 쪽으로 관성이 크게 붙어 멀리 날고, 이어 뛰어도 곧 평소 속도로 돌아온다', () => {
+  const box = { x: 0, y: -1, z: 0, w: 4000, h: 1, d: 4000 }, go = (pad, hop) => { const s = solidsOf([box]); s.pads = pad ? [{ x: 0, y: 0, z: -8 }] : []; const p = createPlayer({ x: 0, y: 0, z: 0, yaw: 0 }); let at = null, land = null, late = 0;
+    for (let t = 0; t < 7; t += DT) { stepPlayer(p, { fwd: 1, side: 0, jump: hop && at !== null && p.grounded }, s); if (p.padded) at = [t, p.z, Math.hypot(p.vx, p.vz)]; if (at && land === null && t > at[0] + 0.2 && p.grounded) land = at[1] - p.z; if (at && t > at[0] + 2.2) late = Math.max(late, Math.hypot(p.vx, p.vz)); } return { at, land, late }; };
+  const a = go(true, false), b = go(true, true); assert(Math.abs(a.at[2] - 12) < 0.05, `${a.at}`); assert(a.land > 11.5 && a.land < 14, `${a.land}`); assert(a.late <= P.run + 0.01, `${a.late}`); assert(b.late <= P.hop + 0.01, `${b.late}`);
+  const s = solidsOf([box]); s.pads = [{ x: 0, y: 0, z: 0 }]; const p = createPlayer({ x: 0, y: 0, z: 0, yaw: 0 }); for (let i = 0; i < 60; i++) stepPlayer(p, { fwd: 0, side: 0 }, s); assert.equal(Math.hypot(p.vx, p.vz), 0);
+});

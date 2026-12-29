@@ -1,5 +1,5 @@
 // 라운드 진행. 방장이 계산하고 손님은 받은 값을 보여 준다.
-export const M = { prep: 8, end: 6, win: 3, swaps: 1, settle: 0.35,
+export const M = { prep: 8, end: 3, win: 3, swaps: 1, settle: 0.35,
   hold: 40, near: 80, small: 7, tick: 0.5, damage: 5,                 // 구역: hold초부터 좁아져 near초에 반지름 small이 된다
   cap: 85, end0: 115, point: 4, capTime: 8,                           // 점령전: cap초부터 맵 정중앙의 반지름 point 안에 혼자 capTime초 있으면 이긴다. end0초에 더 오래 지킨 쪽이 이긴다
   lead: 1, over: 145, tiePrep: 4,                                     // 추가 시간: lead초를 앞서면 이긴다. over초에는 체력으로 가린다. 동시에 쓰러지면 tiePrep초 뒤 바로 점령전

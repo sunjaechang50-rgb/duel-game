@@ -68,6 +68,7 @@ if (settings.bullets !== 'projectile') settings.bullets = 'hitscan';
 
 // ── 상태 ──
 const RANGE = { ...training, solids: solidsOf(training.boxes) };
+RANGE.solids.pads = RANGE.pads;
 let mode = 'arena', mapId = settings.map, world = MAPS[mapId], side = 0;             // side: 0 방장, 1 손님
 const player = createPlayer(world.spawns[0]);
 let guns = [createGun(), createGun(WEAPONS.pistol)], gun = guns[0];

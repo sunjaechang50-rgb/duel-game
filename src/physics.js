@@ -7,6 +7,7 @@ export const P = {
   gravity: 28, jump: 9.8, step: 0.5,
   slideSpeed: 9.4, slideCap: 10.4, slideMin: 5.5, slideEnd: 7, slideDecay: 2.6, slideCooldown: 1.1, maxSpeed: 14.5, airSpeed: 21, carry: 24, hop: 10.4, gain: 0.15,   // 슬라이딩은 달리기보다 살짝만 빠르다
   // hop, gain: 공중에서 방향을 틀어 얻는 속도는 gain만큼만 붙고 hop을 넘지 않는다. 이미 더 빠르면 그대로 이어진다
+  padPush: 1.5, padTop: 14, padTime: 1.4, padFade: 9, padCarry: 8,      // 점프대: 가던 쪽 속도가 padPush배가 되고(padTop까지) padTime초 동안 이어진다. 그 뒤에는 hop까지 padFade로 줄어든다
   coyote: 0.1, buffer: 0.12,
   climbSpeed: 5.8, climbTime: 0.5, mantle: 0.6, pad: 14.6, reach: 3.6, vault: 1, cling: 2,       // 벽 타기: 앞으로 밀면 잠깐 기어오르고, 끝에 거의 닿으면 마저 올라간다
   lip: 0.8, hang: 0.35,                                         // 오르다 만나는 튀어나온 턱은 이만큼까지 비켜 넘고, 턱 위로 벽이 이어지면 이 시간 안에 닿는 대로 계속 탄다
@@ -17,7 +18,7 @@ export function createPlayer(s) {
   return { x: s.x, y: s.y, z: s.z, vx: 0, vy: 0, vz: 0, yaw: s.yaw, pitch: 0,
     h: P.stand, grounded: true, low: false, sliding: false, slideCd: 0,
     air: 0, jumpBuf: 0, eye: P.eyeStand, stepped: 0, landed: 0, jumped: false, slideStart: false,
-    climb: P.climbTime, climbing: false, wallTop: -Infinity, padded: false, leapt: false, push: 0, mantling: false, vault: null, wallDir: [0, 0], from: s.y, into: 0, grip: 0, hang: 0, slip: null, queue: false };
+    climb: P.climbTime, climbing: false, wallTop: -Infinity, padded: false, boost: 0, flung: false, leapt: false, push: 0, mantling: false, vault: null, wallDir: [0, 0], from: s.y, into: 0, grip: 0, hang: 0, slip: null, queue: false };
 }
 
 // edge가 붙은 벽은 맵의 가장 바깥이다. 벽 위에는 올라설 수 있고, 보이지 않는 경계는 그 벽의 바깥 면에만 있다.
@@ -110,7 +111,8 @@ export function stepPlayer(p, input, solids, dt = DT) {
   p.grip = input.fwd > 0.3 ? P.grip : Math.max(0, p.grip - dt);
   if (input.jump || input.force || input.rope) p.leapt = true;
   p.jumped = p.slideStart = p.padded = false; p.landed = 0; p.wallTop = -Infinity;
-  p.slideCd = Math.max(0, p.slideCd - dt);
+  p.slideCd = Math.max(0, p.slideCd - dt); p.boost = Math.max(0, p.boost - dt);
+  if (input.rope || input.force || p.vault) { p.boost = 0; p.flung = false; }
   p.jumpBuf = input.jump ? P.buffer : Math.max(0, p.jumpBuf - dt);
   p.air = p.grounded ? 0 : p.air + dt;
 
@@ -125,7 +127,7 @@ export function stepPlayer(p, input, solids, dt = DT) {
   const speed = Math.hypot(p.vx, p.vz);
   if (input.lowPress && !input.noSlide && p.grounded && !p.sliding && p.slideCd === 0 && speed > P.slideMin) {
     const dx = wl ? wx : p.vx / speed, dz = wl ? wz : p.vz / speed;
-    const v = Math.min(P.slideCap, Math.max(speed, P.slideSpeed * scale));
+    const v = Math.min(p.boost > 0 ? P.padTop : P.slideCap, Math.max(speed, P.slideSpeed * scale));
     p.vx = dx * v; p.vz = dz * v;
     p.sliding = p.slideStart = true;
   }
@@ -147,7 +149,7 @@ export function stepPlayer(p, input, solids, dt = DT) {
     const tx = wx * max, tz = wz * max;
     const ex = tx - p.vx, ez = tz - p.vz, e = Math.hypot(ex, ez);
     // 와이어나 점프로 얻은 빠른 속도는 땅에 닿아도 잠깐 이어진다
-    const a = (speed > P.run * scale * 1.15 && wl ? P.carry : wl ? P.groundAccel : P.friction) * dt;
+    const a = (speed > P.run * scale * 1.15 && wl ? (p.boost > 0 ? P.padCarry : P.carry) : wl ? P.groundAccel : P.friction) * dt;
     if (e <= a) { p.vx = tx; p.vz = tz; } else { p.vx += (ex / e) * a; p.vz += (ez / e) * a; }
   } else if (wl) {
     // 공중에서는 이미 가진 속도를 깎지 않으므로 슬라이딩 점프가 멀리 나간다.
@@ -155,6 +157,11 @@ export function stepPlayer(p, input, solids, dt = DT) {
     const v0 = Math.hypot(p.vx, p.vz); p.vx += wx * add; p.vz += wz * add;
     const v1 = Math.hypot(p.vx, p.vz);
     if (!rope && v1 > v0 && v1 > P.run * scale) { const from = Math.max(v0, P.run * scale), k = Math.min(from + (v1 - from) * P.gain, Math.max(from, P.hop)) / v1; p.vx *= k; p.vz *= k; }
+  }
+  // 점프대로 얻은 관성은 시간이 지나면 풀린다. 이어 뛰어도 계속 남지 않는다
+  if (p.flung && p.boost === 0) {
+    const v = Math.hypot(p.vx, p.vz);
+    if (v <= P.hop) p.flung = false; else { const k = Math.max(P.hop, v - P.padFade * dt) / v; p.vx *= k; p.vz *= k; }
   }
   // 와이어: 가던 속도에 줄이 당기는 힘을 더한다. 팽팽한 줄은 늘어나지 않으므로 옆으로 가던 속도는 진자처럼 휘어진다
   if (rope) {
@@ -264,6 +271,8 @@ export function stepPlayer(p, input, solids, dt = DT) {
   // 점프대
   if (p.grounded && solids.pads?.some((q) => Math.hypot(q.x - p.x, q.z - p.z) < 0.95 && Math.abs(q.y - p.y) < 0.2)) {
     p.vy = P.pad; p.grounded = false; p.air = P.coyote; p.padded = p.leapt = true; p.sliding = false; p.climb = P.climbTime;
+    const v = Math.hypot(p.vx, p.vz);
+    if (v > 1) { const k = Math.max(v, Math.min(P.padTop, v * P.padPush)) / v; p.vx *= k; p.vz *= k; p.boost = P.padTime; p.flung = true; }      // 가만히 서 있으면 위로만 뜬다
   }
 
   const eye = p.low ? P.eyeLow : P.eyeStand;

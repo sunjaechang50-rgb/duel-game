@@ -4,13 +4,13 @@ import { RenderPass } from 'three/examples/jsm/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/examples/jsm/postprocessing/UnrealBloomPass.js';
 import { OutputPass } from 'three/examples/jsm/postprocessing/OutputPass.js';
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
-import { createGunModel } from './models.js';
+import { applyReload, createGunModel } from './models.js';
+import { armMesh, createBody } from './body.js';
 import { material, tileOf } from './materials.js';
 import { THEMES, buildScenery, createSky, jitter } from './scenery.js';
-import { HEROES, SKILLS } from './skills.js';
+import { SKILLS } from './skills.js';
 import { THROWS, zoneScale } from './throwables.js';
 
-const TEAM = [0x2fa39a, 0xe0664f];
 
 function boxGeometry(b, tile) {
   const rough = b.c === 'rock', g = rough ? new THREE.BoxGeometry(b.w, b.h, b.d, 6, 6, 6) : new THREE.BoxGeometry(b.w, b.h, b.d), uv = g.attributes.uv;
@@ -22,6 +22,7 @@ function boxGeometry(b, tile) {
   return rough && !b.edge ? jitter(g, Math.min(0.12, 0.36 / Math.max(b.w, b.d))) : g;
 }
 
+const ICE_WORN = new THREE.Color(0xf4f7fa);
 export function createView(canvas) {
   const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
   renderer.setPixelRatio(Math.min(devicePixelRatio || 1, 1.5));
@@ -105,6 +106,17 @@ export function createView(canvas) {
     m.visible = true; gun.add(m); gun.userData = m.userData; flash.position.set(0, 0.012, m.userData.muzzle - 0.06);
   }
   setGun('ar');
+  // 벽을 탈 때 보이는 두 팔. 번갈아 짚고 올라가다가 끝에서는 두 손으로 밀어 올린다
+  const arms = new THREE.Group(), grip = [1, -1].map((d) => { const a = armMesh([0, 0, 0], [0, 0.29, 0], 'swift', true), h = new THREE.Group(); h.add(a); arms.add(h); h.userData.d = d; return h; }); arms.visible = false; gunScene.add(arms);
+  let climbing = 0, clamber = 0;
+  function showClimb(on, mantling, t, dt) {
+    climbing += ((on ? 1 : 0) - climbing) * Math.min(1, dt * (on ? 16 : 9)); clamber += ((on && mantling ? 1 : 0) - clamber) * Math.min(1, dt * 12);
+    arms.visible = climbing > 0.03;
+    for (const h of grip) {
+      const d = h.userData.d, w = Math.sin(t * 11 + (d > 0 ? 0 : Math.PI)), y = (-0.36 + w * 0.12) * (1 - clamber) + (-0.5) * clamber;
+      h.position.set(d * (0.17 + clamber * 0.05), y - (1 - climbing) * 0.4, -0.52 - Math.max(0, w) * 0.06 * (1 - clamber)); h.rotation.set(-0.35 - clamber * 0.75 + w * 0.12 * (1 - clamber), 0, d * (0.12 + clamber * 0.35));
+    }
+  }
 
   // 총알 자국과 불꽃, 탄 궤적
   const sparkGeo = new THREE.BoxGeometry(0.05, 0.05, 0.05);
@@ -162,13 +174,20 @@ export function createView(canvas) {
   function setZone(r, time) { zone.visible = r !== null; if (!zone.visible) return; zone.scale.set(Math.max(0.01, r), 1, Math.max(0.01, r)); zone.material.uniforms.time.value = time; }
   const shields = new Map();
   function showBarriers(list, time) {
+    // 얼음 기둥: 높이와 각도가 조금씩 다른 육각 얼음 덩어리. 맞을수록 하얗게 금이 간다
     reconcile(shields, list, (b) => {
-      const g = new THREE.Group(), color = b.mine ? 0xffc65a : 0xff7d5a, k = SKILLS.wall;
-      const face = new THREE.Mesh(new THREE.BoxGeometry(k.w, k.h, 0.1), new THREE.MeshBasicMaterial({ color, transparent: true, opacity: 0.35, depthWrite: false })); face.position.y = k.h / 2;
-      const frame = new THREE.MeshBasicMaterial({ color: new THREE.Color(color).multiplyScalar(1.5) });
-      for (const [w, h, x, y] of [[k.w, 0.09, 0, k.h], [k.w, 0.09, 0, 0.05], [0.09, k.h, -k.w / 2, k.h / 2], [0.09, k.h, k.w / 2, k.h / 2], [0.05, k.h, -k.w / 6, k.h / 2], [0.05, k.h, k.w / 6, k.h / 2]]) { const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, 0.14), frame); m.position.set(x, y, 0); g.add(m); }
-      g.add(face); g.position.set(b.x, b.y, b.z); g.rotation.y = b.yaw; g.userData.face = face; return g;
-    }, (g, b) => { const k = SKILLS.wall, up = Math.min(1, b.age / k.windup); g.scale.set(1, Math.max(0.03, up), 1); g.userData.face.material.opacity = up < 1 ? 0.15 : 0.18 + 0.3 * Math.max(0, b.hp / k.hp) + (k.time - b.age < 1.5 ? Math.sin(time * 18) * 0.1 : 0); });
+      const k = SKILLS.wall, g = new THREE.Group(), tall = k.h * [0.94, 1.02, 1.08, 1, 0.92][b.i];
+      const mat = new THREE.MeshStandardMaterial({ color: b.mine ? 0x9fdcff : 0xb4d2ff, roughness: 0.16, metalness: 0.08, flatShading: true, emissive: b.mine ? 0x1f6f9c : 0x4a4f9c, emissiveIntensity: 0.55, transparent: true, opacity: 0.93 });
+      const chunk = (r1, r2, h, x, y, z, ry, lean = 0) => { const m = new THREE.Mesh(new THREE.CylinderGeometry(r1, r2, h, 6), mat); m.position.set(x, y, z); m.rotation.set(0, ry, lean); m.castShadow = m.receiveShadow = true; g.add(m); };
+      const s = k.d * 0.62; chunk(s * 0.86, s, tall * 0.86, 0, tall * 0.43, 0, 0.5 + b.i * 0.35); chunk(0.06, s * 0.86, tall * 0.2, 0, tall * 0.95, 0, 0.5 + b.i * 0.35);
+      for (let i = 0; i < 4; i++) { const h = 0.5 + ((b.i * 7 + i * 5) % 6) * 0.2, side = i < 2 ? 1 : -1; chunk(0.02, 0.2, h, ((i % 2) - 0.5) * k.w * 0.7, h / 2, side * k.d * 0.42, i, ((i % 2) - 0.5) * -0.3); }
+      for (const m of g.children.slice(0, 2)) { const w = new THREE.Group(); w.scale.x = 1.28; g.add(w); w.add(m); }
+      g.position.set(b.x, b.y, b.z); g.rotation.y = b.yaw; g.userData = { mat, base: mat.color.clone(), hp: b.hp, shake: 0 }; return g;
+    }, (g, b) => {
+      const k = SKILLS.wall, u = g.userData, up = Math.min(1, b.age / k.windup), worn = 1 - Math.max(0, b.hp / k.hp); if (b.hp < u.hp) u.shake = 1; u.hp = b.hp; u.shake *= 0.85;
+      g.scale.set(1, Math.max(0.03, 1 - (1 - up) ** 3), 1); g.position.x = b.x + Math.sin(time * 90 + b.i) * u.shake * 0.02;
+      u.mat.color.copy(u.base).lerp(ICE_WORN, worn * 0.75); u.mat.roughness = 0.16 + worn * 0.6; u.mat.opacity = 0.93 - worn * 0.25 - (k.time - b.age < 1.2 ? 0.2 + Math.sin(time * 18) * 0.12 : 0);
+    });
   }
   // 날아가는 총알, 던진 장비, 연기와 불
   const pool = [], thrown = new Map(), clouds = new Map();
@@ -214,7 +233,7 @@ export function createView(canvas) {
   addEventListener('resize', resize); resize();
 
   return {
-    scene, camera, gun, flash, setGun, setWire, setZone, showBarriers,
+    scene, camera, gun, flash, showClimb, setGun, setWire, setZone, showBarriers,
     handPoint: () => new THREE.Vector3(-0.22, -0.25, -0.5).applyEuler(camera.rotation).add(camera.position).toArray(), showBullets, showThrown, explode, loadLevel, burst, mark, tracer, stepFx,
     setQuality(ratio, high, shadow) {
       post = high; renderer.setPixelRatio(ratio);
@@ -295,59 +314,15 @@ function createSign({ text, x, y, z, size }) {
 }
 
 // 상대 플레이어의 모습
-export function createAvatar(scene, side) {
-  const g = new THREE.Group(), top = new THREE.Group(), arms = new THREE.Group();
-  const mat = (color) => new THREE.MeshStandardMaterial({ color, roughness: 0.7 });
-  const suit = mat(TEAM[side]), dark = mat(0x27313b), light = mat(0xf0eadc), visor = mat(0xf0b64a);
-  const box = (parent, m, w, h, d, x, y, z) => {
-    const q = new THREE.Mesh(new RoundedBoxGeometry(w, h, d, 2, Math.min(w, h, d) * 0.3), m); q.position.set(x, y, z); q.castShadow = true; parent.add(q); return q;
-  };
-  // top의 원점은 목 높이
-  box(top, suit, 0.56, 0.62, 0.32, 0, -0.33, 0); box(top, light, 0.4, 0.3, 0.05, 0, -0.26, -0.17); box(top, dark, 0.36, 0.44, 0.16, 0, -0.3, 0.22);
-  box(top, light, 0.4, 0.42, 0.42, 0, 0.23, 0); box(top, visor, 0.36, 0.14, 0.04, 0, 0.25, -0.215);
-  box(arms, suit, 0.15, 0.15, 0.5, 0.3, 0, -0.2); box(arms, suit, 0.15, 0.15, 0.55, -0.2, -0.02, -0.28).rotation.y = -0.6;
-  const guns = {}; let held = null;
-  const hold = (id) => {
-    if (held === id) return; held = id; draw = 1;
-    for (const m of Object.values(guns)) m.visible = false;
-    const m = guns[id] ??= createGunModel(id, false); m.position.set(0.16, 0.05, -0.42); m.visible = true; arms.add(m);
-  };
-  arms.position.y = -0.18; top.add(arms); g.add(top);
-  const legs = [-0.15, 0.15].map((x) => {
-    const pivot = new THREE.Group(); pivot.position.set(x, 0.72, 0);
-    box(pivot, dark, 0.2, 0.72, 0.24, 0, -0.36, 0); g.add(pivot); return pivot;
-  });
-  g.visible = false; scene.add(g);
-  // 어깨, 무릎, 허리띠 장식
-  for (const x of [-0.33, 0.33]) box(top, light, 0.2, 0.16, 0.26, x, -0.1, 0);
-  box(top, dark, 0.58, 0.1, 0.34, 0, -0.62, 0); box(top, visor, 0.1, 0.1, 0.06, 0.16, -0.62, -0.18);
-  legs.forEach((l) => box(l, light, 0.16, 0.16, 0.08, 0, -0.38, -0.11));
-  // 영웅마다 멀리서도 알아볼 수 있는 차림
-  const kits = Object.fromEntries(Object.entries(HEROES).map(([id, h]) => {
-    const k = new THREE.Group(), c = new THREE.MeshStandardMaterial({ color: h.color, roughness: 0.45, metalness: 0.2 });
-    if (id === 'swift') { for (const s of [-1, 1]) { const w = box(k, c, 0.07, 0.5, 0.22, s * 0.24, -0.25, 0.36); w.rotation.set(0.5, 0, s * 0.5); } box(k, c, 0.42, 0.08, 0.44, 0, 0.42, 0); box(k, c, 0.6, 0.09, 0.36, 0, -0.03, 0); }
-    if (id === 'guard') { for (const s of [-1, 1]) box(k, c, 0.3, 0.26, 0.4, s * 0.4, -0.06, 0); box(k, c, 0.62, 0.7, 0.14, 0, -0.3, 0.36); box(k, c, 0.5, 0.36, 0.08, 0, -0.26, -0.2); box(k, c, 0.46, 0.12, 0.46, 0, 0.46, 0); }
-    if (id === 'rush') { box(k, c, 0.08, 0.2, 0.46, 0, 0.5, 0.02); for (const s of [-1, 1]) { box(k, c, 0.1, 0.34, 0.1, s * 0.3, 0.06, 0.02).rotation.z = -s * 0.5; } box(k, c, 0.58, 0.12, 0.35, 0, -0.42, 0); }
-    k.visible = false; top.add(k); return [id, k];
-  }));
+export function createAvatar(scene) {
+  const body = createBody(createGunModel, null, applyReload), g = body.g; g.visible = false; scene.add(g);
   const warn = new THREE.Mesh(new THREE.RingGeometry(0.5, 0.72, 28).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: new THREE.Color(0xffa040).multiplyScalar(1.6), transparent: true, opacity: 0.9 })); warn.position.y = 0.05; g.add(warn);
   const heal = new THREE.Mesh(new THREE.TorusGeometry(0.46, 0.03, 8, 28).rotateX(Math.PI / 2), new THREE.MeshBasicMaterial({ color: 0x3fc4ff })); g.add(heal); let healing = 0;
-  let phase = 0, neck = 1.36, fall = 0, draw = 0;
   return { g, update(r, dt) {
-    g.visible = r.ready; hold(r.w);
-    for (const [id, k] of Object.entries(kits)) k.visible = id === r.hero;
+    g.visible = r.ready; body.update(r, dt);
     const lit = r.hp > 0 && (r.wind || r.go); warn.visible = lit && r.hero === 'rush'; warn.scale.setScalar(r.wind ? 1.5 : 1);
     heal.visible = !!r.using && r.hp > 0; healing = (healing + dt * 1.4) % 1; heal.position.y = 0.2 + healing * 1.3; if (r.using) heal.material.color.setHex(r.using === 'cell' ? 0x3fc4ff : 0x6ed088);
-    g.position.set(r.x, r.y, r.z); g.rotation.y = r.yaw;
-    neck += (r.h - 0.44 - neck) * Math.min(1, dt * 16);
-    fall += ((r.hp <= 0 ? 1 : 0) - fall) * Math.min(1, dt * 9);
-    g.rotation.order = 'YXZ'; g.rotation.x = fall * 1.5;
-    top.position.y = neck; draw = Math.max(0, draw - dt * 2.4);
-    arms.rotation.x = r.climbing ? 1.5 : r.busy ? -0.9 : r.pitch - draw * draw * 1.1;
-    phase += r.speed * dt * 1.9;
-    const swing = r.low ? 0 : Math.sin(phase) * Math.min(0.75, r.speed * 0.1);
-    legs.forEach((l, i) => { l.position.y = Math.max(0.12, neck - 0.64); l.rotation.x = r.low ? 1.35 - i * 0.25 : i ? swing : -swing; });
-    suit.emissive.setHex(r.flash > 0 ? 0x884433 : lit ? 0x99501a : r.protect > 0 ? 0x1f6f92 : 0);
+    body.mat.emissive.setHex(r.flash > 0 ? 0x884433 : lit ? 0x99501a : r.protect > 0 ? 0x123a50 : 0);
   } };
 }
 
@@ -374,25 +349,11 @@ export function createItem(scene, kind) {
   return { g, body };
 }
 
+// 사람 모양 과녁. 어두운 옷을 입은 쪽이 반격한다.
 export function createDummy(scene, armed) {
-  const g = new THREE.Group(), pivot = new THREE.Group();
-  const cloth = new THREE.MeshStandardMaterial({ color: armed ? 0x3d5166 : 0xf4efe4, roughness: 0.8 });
-  const head = new THREE.MeshStandardMaterial({ color: 0xe0664f, roughness: 0.6 });
-  const base = new THREE.MeshStandardMaterial({ color: 0x27313b, roughness: 0.6 });
-  const add = (geo, m, y, z = 0) => {
-    const q = new THREE.Mesh(geo, m); q.position.set(0, y, z); q.castShadow = true; pivot.add(q); return q;
-  };
-  add(new THREE.CylinderGeometry(0.05, 0.05, 0.5, 8), base, 0.25);
-  add(new THREE.CapsuleGeometry(0.33, 0.35, 6, 16), cloth, 0.86);
-  add(new THREE.TorusGeometry(0.2, 0.03, 8, 24), head, 0.92, 0.3);
-  add(new THREE.CircleGeometry(0.08, 16), head, 0.92, 0.335);
-  add(new THREE.SphereGeometry(0.23, 20, 14), head, 1.6);
-  if (armed) {
-    const barrel = add(new THREE.BoxGeometry(0.08, 0.1, 0.5), base, 1.15, 0.45);
-    barrel.position.x = 0.12;
-  }
-  const foot = new THREE.Mesh(new THREE.CylinderGeometry(0.34, 0.38, 0.08, 20), base);
-  foot.position.y = 0.04; foot.castShadow = foot.receiveShadow = true;
-  g.add(pivot, foot); scene.add(g);
-  return { g, pivot, cloth, head };
+  const body = createBody(createGunModel, armed ? 'armed' : 'plain'); scene.add(body.g);
+  return { g: body.g, update(t, dt) {
+    body.update({ ...t, pitch: 0, h: 1.8, w: armed ? 'ar' : null, yaw: t.yaw || 0 }, dt);
+    body.mat.emissive.setHex(t.flash > 0 ? 0x884433 : 0);
+  } };
 }

@@ -2,11 +2,31 @@ import { rayBox, rayWorld, lookDir } from './physics.js';
 import { barrierUp, rayBarrier } from './skills.js';
 import { V } from './vitals.js';
 
-// 과녁과 상대 플레이어의 맞는 범위. 앉으면(h가 작아지면) 함께 낮아진다.
-export const targetBoxes = (t, neck = t.y + (t.h ?? 1.8) - 0.44) => ({
-  body: { min: [t.x - 0.36, t.y, t.z - 0.36], max: [t.x + 0.36, neck, t.z + 0.36] },
-  head: { min: [t.x - 0.23, neck, t.z - 0.23], max: [t.x + 0.23, neck + 0.48, t.z + 0.23] },
-});
+// 사람 모양의 맞는 범위. 서 있을 때와 앉았을 때의 [왼쪽, 아래, 앞, 오른쪽, 위, 뒤](m). 앞은 -z다.
+// 겹쳐 맞으면 머리, 몸통, 팔, 다리 순서로 친다(팔을 지나 몸통에 닿으면 몸통).
+export const PARTS = ['head', 'torso', 'arm', 'leg'];
+const SHAPE = [
+  ['head', [-0.15, 1.5, -0.17, 0.15, 1.83, 0.15], [-0.15, 0.8, -0.3, 0.15, 1.1, 0.02]],
+  ['torso', [-0.21, 0.88, -0.17, 0.21, 1.52, 0.17], [-0.21, 0.32, -0.22, 0.21, 0.82, 0.2]],
+  ['arm', [0.08, 1.04, -0.42, 0.37, 1.47, 0.18], [0.08, 0.42, -0.46, 0.37, 0.8, 0.14]],
+  ['arm', [-0.36, 1.04, -0.56, -0.08, 1.47, 0.12], [-0.36, 0.42, -0.6, -0.08, 0.8, 0.08]],
+  ['leg', [0, 0, -0.17, 0.21, 0.9, 0.17], [0, 0, -0.42, 0.25, 0.42, 0.34]],
+  ['leg', [-0.21, 0, -0.17, 0, 0.9, 0.17], [-0.25, 0, -0.42, 0, 0.42, 0.34]],
+];
+export function hitPart(o, d, q) {
+  const k = Math.max(0, Math.min(1, ((q.h ?? 1.8) - 1.05) / 0.75)), yaw = q.yaw || 0, c = Math.cos(yaw), s = Math.sin(yaw);
+  const x = o[0] - q.x, z = o[2] - q.z, lo = [x * c - z * s, o[1] - q.y, x * s + z * c], ld = [d[0] * c - d[2] * s, d[1], d[0] * s + d[2] * c];
+  for (const part of PARTS) {
+    let t = Infinity;
+    for (const [name, up, low] of SHAPE) {
+      if (name !== part) continue;
+      const b = up.map((v, i) => low[i] + (v - low[i]) * k), h = rayBox(lo, ld, b.slice(0, 3), b.slice(3));
+      if (h) t = Math.min(t, h.t);
+    }
+    if (t < Infinity) return { t, part };
+  }
+  return null;
+}
 
 export function scatter(yaw, pitch, spread, rand = Math.random) {
   const a = rand() * Math.PI * 2, r = Math.sqrt(rand()) * spread;
@@ -27,13 +47,17 @@ export function trace(origin, d, targets, solids, max = 120) {
   let t = hitWall ? wall.t : max, target = null, part = null;
   for (const q of targets) {
     if (q.hp <= 0) continue;
-    const b = targetBoxes(q);
-    for (const k of ['head', 'body']) {
-      const h = rayBox(origin, d, b[k].min, b[k].max);
-      if (h && h.t < t) { t = h.t; target = q; part = k; }
-    }
+    if (Math.hypot(q.x - origin[0], q.z - origin[2]) > max + 1) continue;
+    const h = hitPart(origin, d, q);
+    if (h && h.t < t) { t = h.t; target = q; part = h.part; }
   }
   return { point: origin.map((v, i) => v + d[i] * t), dir: d, dist: t, target, part, normal: hitWall && !target ? wall.normal : [0, 0, 0], wall: !!hitWall && !target, barrier: hitWall && !target ? wall.barrier || null : null };
+}
+// 주먹. 조금 넓게 살펴서 가장 가까이 맞은 것을 고른다.
+export function punch(origin, yaw, pitch, reach, targets, solids) {
+  let best = null;
+  for (const [a, b] of [[0, 0], [0.13, 0], [-0.13, 0], [0, 0.13], [0, -0.16], [0, -0.35]]) { const r = trace(origin, lookDir(yaw + a, pitch + b), targets, solids, reach); if (r.target && (!best?.target || r.dist < best.dist - 0.1)) best = r; else best ??= r; }
+  return best;
 }
 export const shoot = (origin, yaw, pitch, spread, targets, solids, rand) =>
   trace(origin, scatter(yaw, pitch, spread, rand), targets, solids);

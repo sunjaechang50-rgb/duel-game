@@ -4,7 +4,8 @@
 //  spread 서서 쏠 때, aimSpread 조준할 때의 탄 퍼짐(라디안) / bloom 연사할수록 더해지는 퍼짐
 //  kick 위로, side 옆으로 튀는 반동 / speed 총알 속도(m/s, 날아가는 총알 방식일 때만)
 //  near~far 사이에서 피해가 1배에서 fall배로 줄어든다 / move 이동 속도 배율
-const base = { pellets: 1, auto: true, zoom: 1.35, scope: false, shell: false, move: 1, ads: 18, equip: 0.45,
+import { INJURY } from './vitals.js';
+const base = { pellets: 1, auto: true, zoom: 1.35, scope: false, shell: false, move: 1, ads: 18, equip: 0.55,
   moveSpread: 0.008, airSpread: 0.028, near: 25, far: 50, fall: 0.8 };
 
 export const WEAPONS = Object.fromEntries([
@@ -12,7 +13,7 @@ export const WEAPONS = Object.fromEntries([
     body: 14, head: 19, spread: 0.006, aimSpread: 0.0012, bloom: 0.0022, bloomMax: 0.016, kick: 0.0085, side: 0.003, speed: 220, sound: [1, 0.14, 0.55] },
   { id: 'smg', slot: 0, name: '기관단총', role: '빠르게 움직이며 가까이서 싸워요.', mag: 36, reserve: 180, interval: 0.0667, reload: 1.6,
     body: 10, head: 13, spread: 0.009, aimSpread: 0.004, bloom: 0.0013, bloomMax: 0.013, moveSpread: 0.003, airSpread: 0.016, kick: 0.0055, side: 0.003,
-    speed: 150, near: 10, far: 26, fall: 0.55, move: 1.08, ads: 24, equip: 0.35, sound: [1.35, 0.1, 0.42] },
+    speed: 150, near: 10, far: 26, fall: 0.55, move: 1.08, ads: 24, equip: 0.45, sound: [1.35, 0.1, 0.42] },
   { id: 'lmg', slot: 0, name: '경기관총', role: '오래 쏠 수 있지만 무겁고 재장전이 느려요.', mag: 75, reserve: 150, interval: 0.092, reload: 4.2,
     body: 14, head: 18, spread: 0.016, aimSpread: 0.0022, bloom: 0.0011, bloomMax: 0.012, moveSpread: 0.016, kick: 0.0095, side: 0.0045,
     speed: 210, move: 0.84, ads: 10, equip: 0.75, zoom: 1.5, sound: [0.85, 0.16, 0.6] },
@@ -27,17 +28,25 @@ export const WEAPONS = Object.fromEntries([
     speed: 140, near: 7, far: 18, fall: 0.25, move: 0.98, zoom: 1.2, sound: [0.55, 0.3, 0.8] },
   { id: 'pistol', slot: 1, name: '권총', role: '빨리 꺼내고 빨리 장전하는 보조 무기예요.', auto: false, mag: 15, reserve: 60, interval: 0.15, reload: 1.3,
     body: 20, head: 28, spread: 0.008, aimSpread: 0.003, bloom: 0.005, bloomMax: 0.02, moveSpread: 0.004, kick: 0.015, side: 0.004,
-    speed: 130, near: 15, far: 35, fall: 0.65, move: 1.08, ads: 24, equip: 0.25, zoom: 1.2, sound: [1.5, 0.12, 0.45] },
+    speed: 130, near: 15, far: 35, fall: 0.65, move: 1.08, ads: 24, equip: 0.27, zoom: 1.2, sound: [1.5, 0.12, 0.45] },
   { id: 'revolver', slot: 1, name: '리볼버', role: '느리지만 한 발이 묵직한 보조 무기예요.', auto: false, mag: 6, reserve: 30, interval: 0.42, reload: 2.4,
     body: 45, head: 66, spread: 0.012, aimSpread: 0.0015, bloom: 0.012, bloomMax: 0.03, moveSpread: 0.008, kick: 0.045, side: 0.008,
-    speed: 170, near: 20, far: 45, fall: 0.7, move: 1.04, ads: 18, equip: 0.35, zoom: 1.3, sound: [0.75, 0.28, 0.7] },
+    speed: 170, near: 20, far: 45, fall: 0.7, move: 1.04, ads: 18, equip: 0.4, zoom: 1.3, sound: [0.75, 0.28, 0.7] },
+  // 맨손. 느리고 약하지만 맞은 상대를 밀쳐 낸다. reach 닿는 거리, windup 뻗는 시간, knock 밀치는 속도, lift 띄우는 속도
+  { id: 'fist', slot: 2, name: '맨손', role: '느리고 약하지만 상대를 밀쳐 내요. 몸이 가장 가벼워요.', melee: true, auto: true, mag: Infinity, reserve: 0, interval: 0.75, reload: 1,
+    body: 20, head: 27, spread: 0, aimSpread: 0, bloom: 0, bloomMax: 0, moveSpread: 0, airSpread: 0, kick: 0, side: 0, speed: 100, near: 3, far: 4, fall: 1, move: 1.1, equip: 0.3, zoom: 1,
+    reach: 1.95, windup: 0.13, knock: 8.5, lift: 3.6, sound: [1, 0.1, 0.1] },
 ].map((w) => [w.id, { ...base, ...w }]));
 
+// 총을 바꿀 때: 들고 있던 것을 내리는 시간(초). 그 뒤 equip 동안 새 총을 꺼내 든다.
+export const HOLSTER = 0.16;
 export const isWeapon = (id) => typeof id === 'string' && Object.hasOwn(WEAPONS, id);
 
-export function damageAt(w, head, dist) {
+// 부위별 피해. 머리는 총마다 정해 둔 값(head), 나머지는 몸통(body)에 곱한다.
+export const PART_DAMAGE = { torso: 1, arm: 0.85, leg: 0.75 };
+export function damageAt(w, part, dist) {
   const k = Math.min(1, Math.max(0, (dist - w.near) / (w.far - w.near)));
-  return (head ? w.head : w.body) * (1 - k * (1 - w.fall));
+  return (part === 'head' ? w.head : w.body * (PART_DAMAGE[part] ?? 1)) * (1 - k * (1 - w.fall));
 }
 
 export const createGun = (w = WEAPONS.ar) =>
@@ -71,11 +80,14 @@ export function stepGun(g, trigger, dt, fresh = trigger) {
   return 'shot';
 }
 
-export function spreadOf(g, p, aiming) {
+// injured: 팔 부상(0~1). 슬라이딩 중에는 조준해도 탄이 퍼진다.
+export const SLIDE = { spread: 0.024, aim: 0.013 };
+export function spreadOf(g, p, aiming, injured = 0) {
+  const extra = (injured ? injured * (aiming ? INJURY.arm.aim : INJURY.arm.spread) : 0) + (p.sliding ? (aiming ? SLIDE.aim : SLIDE.spread) : 0);
   const w = g.w, moving = Math.min(1, Math.hypot(p.vx, p.vz) / 7.5);
-  if (!p.grounded) return w.spread + w.airSpread + g.bloom;
-  if (aiming) return w.aimSpread + (g.bloom + w.moveSpread * moving) * 0.25;
-  return (w.spread + w.moveSpread * moving) * (p.low ? 0.75 : 1) + g.bloom;
+  if (!p.grounded) return w.spread + w.airSpread + g.bloom + extra;
+  if (aiming) return w.aimSpread + (g.bloom + w.moveSpread * moving) * 0.25 + extra;
+  return (w.spread + w.moveSpread * moving) * (p.low && !p.sliding ? 0.75 : 1) + g.bloom + extra;
 }
 
 // 반동. 옆 방향은 연사할수록 좌우로 천천히 흔들려서 손으로 따라잡을 수 있다.

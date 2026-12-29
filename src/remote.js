@@ -10,11 +10,11 @@ const num = (v, lo, hi) => (Number.isFinite(v) ? Math.min(hi, Math.max(lo, v)) :
 export const packState = (n, now, p, v, life, deaths, ready, using, w, more = {}) => ({ t: 's', n, w, ts: Math.round(now),
   p: [p.x, p.y, p.z, p.yaw, p.pitch].map((q) => Math.round(q * 1000) / 1000), f: (p.low ? 1 : 0) | (p.sliding ? 2 : 0) | (using ? 4 : 0) | (p.climbing ? 8 : 0) | (using === 'bandage' ? 16 : 0) | (p.grounded ? 0 : 32) | (more.phase === 'wind' ? 64 : 0) | (more.phase === 'go' ? 128 : 0),
   v: [Math.round(v.hp), Math.round(v.shield), v.protect > 0 ? 1 : 0], life, k: deaths, r: ready ? 1 : 0,
-  h: more.hero, rd: more.round, g: more.again ? 1 : 0, a: more.anchor ? more.anchor.map((q) => Math.round(q * 100) / 100) : 0 });
+  h: more.hero, rd: more.round, j: more.hurt || 0, l: more.loading ? 1 : 0, g: more.again ? 1 : 0, a: more.anchor ? more.anchor.map((q) => Math.round(q * 100) / 100) : 0 });
 
 export function createRemote() {
   return { x: 0, y: 0, z: 0, yaw: 0, pitch: 0, h: P.stand, low: false, sliding: false, busy: false, climbing: false, speed: 0,
-    hp: V.hp, shield: V.shield, protect: 0, life: 0, deaths: 0, ready: false, w: 'ar', hero: 'swift', round: 0, again: false, anchor: null, using: null, air: false, wind: false, go: false, flash: 0, seen: -1, offset: Infinity, buf: [] };
+    hp: V.hp, shield: V.shield, protect: 0, life: 0, deaths: 0, ready: false, w: 'ar', hero: 'swift', round: 0, again: false, anchor: null, using: null, air: false, arm: false, leg: false, loading: false, wind: false, go: false, flash: 0, seen: -1, offset: Infinity, buf: [] };
 }
 
 // 상대가 보낸 값은 형식과 범위를 확인한 뒤에만 쓴다.
@@ -35,6 +35,7 @@ export function receiveState(r, m, now) {
   if (isHero(m.h)) r.hero = m.h;
   r.round = num(m.rd, 0, 1e6) ?? 0; r.again = m.g === 1;
   const a = Array.isArray(m.a) && m.a.length === 3 ? m.a.map((q) => num(q, -80, 80)) : [null];
+  r.loading = m.l === 1; r.arm = !!(m.j & 1); r.leg = !!(m.j & 2);
   r.anchor = a.includes(null) ? null : a;
   return true;
 }

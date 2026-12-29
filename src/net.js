@@ -1,7 +1,7 @@
 // 두 브라우저를 직접 연결한다(WebRTC). 서로를 찾을 때만 PeerJS 공개 중개 서버를 쓴다.
 import { Peer } from 'peerjs';
 
-const PREFIX = 'duel-room-v4-';
+const PREFIX = 'duel-room-v5-';
 const LETTERS = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789';      // 헷갈리는 0 O 1 I L은 뺐다
 export const CODE = 6;
 const newCode = () => Array.from(crypto.getRandomValues(new Uint32Array(CODE)), (n) => LETTERS[n % LETTERS.length]).join('');

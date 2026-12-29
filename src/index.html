@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
 <title>맞대결</title>
-<meta name="claude:search" content="맞대결: 브라우저에서 하는 1인칭 총싸움 게임. 훈련장과 경기장에서 달리고 슬라이딩하며 영웅 3명의 스킬과 총 8종으로 과녁을 쏜다. 키보드와 마우스, 휴대폰 터치로 조작한다. 3D FPS practice range shooter game.">
+<meta name="claude:search" content="맞대결: 브라우저에서 하는 1인칭 총싸움 게임. 훈련장과 경기장에서 달리고 슬라이딩하며 영웅 3명의 스킬과 총 8종으로 AI와 겨룬다. 키보드와 마우스, 휴대폰 터치로 조작한다. 3D FPS practice range shooter game.">
 <style>
 :root{--ink:#16202a;--paper:#f6f1e6;--teal:#2fa39a;--coral:#e0664f;--sun:#f0b64a}
 *{box-sizing:border-box}
@@ -85,6 +85,7 @@ kbd{font:inherit;color:var(--c);margin-right:4px}
 #touch [data-b=aim]{right:var(--r);bottom:136px}#touch [data-b=jump]{right:var(--r);bottom:72px}#touch [data-b=low]{right:calc(var(--r) + 20px);bottom:10px}
 #touch [data-b=reload]{right:calc(var(--r) + 64px);bottom:160px}#touch [data-b=throw]{right:calc(var(--r) + 132px);bottom:152px}#touch [data-b=swap]{right:calc(var(--r) + 168px);bottom:88px;font-size:11px}
 #touch [data-b=skill]{right:var(--r);bottom:200px;width:58px;height:58px;border-color:var(--sun)}#touch .none{opacity:.45}
+#touch [data-b=fist]{right:calc(var(--r) + 189px);bottom:147px;width:46px;height:46px;font-size:12px}
 #touch [data-b=run]{left:var(--l);top:84px}
 #touch [data-b=cell],#touch [data-b=bandage]{bottom:74px;width:64px;height:40px;border-radius:20px}#touch [data-b=cell]{left:calc(50% - 70px);border-color:#3fc4ff}#touch [data-b=bandage]{left:calc(50% + 6px);border-color:#6ed088}
 #touch [data-b=pause]{right:var(--r);top:12px;height:36px;border-radius:18px}#touch [data-b=challenge]{right:calc(var(--r) + 62px);top:12px;width:84px;height:36px;border-radius:18px}
@@ -105,6 +106,7 @@ body:not([data-mode=range]):not(.editing) [data-b=challenge]{display:none}
 #editor{position:fixed;left:50%;top:3%;transform:translateX(-50%);display:none;gap:8px 14px;align-items:center;justify-content:center;flex-wrap:wrap;width:min(400px,60vw);padding:12px;border-radius:8px;background:var(--ink);font-size:14px;z-index:3}.editing #editor{display:flex}
 #editor strong{width:100%;text-align:center;font-size:16px}#editor input{width:110px;vertical-align:middle}#editor button{padding:8px 14px;font-size:14px}#editor #edit-done{background:var(--sun);color:var(--ink)}
 #touch button.picked{outline:3px solid var(--sun);outline-offset:3px}
+#injuries{position:absolute;left:0;right:0;bottom:188px;display:flex;gap:10px;justify-content:center;font-size:14px;font-weight:700}#injuries span{background:#7a2a22d9;border-radius:5px;padding:5px 10px}.touch #injuries{bottom:160px;font-size:12px}#numbers small{font-size:14px}
 #round{font-size:15px}#outside{position:absolute;left:0;right:0;top:27%;text-align:center;font-size:24px;font-weight:800;color:#ffb3a3}
 #banner{position:absolute;left:50%;top:20%;transform:translateX(-50%);width:min(560px,90vw);padding:18px 24px;border-radius:8px;background:#16202ae0;display:flex;flex-direction:column;gap:8px;align-items:center;text-align:center;text-shadow:none;word-break:keep-all}
 #banner-top{font-size:36px;line-height:1.1}#banner[data-won=true] #banner-top{color:var(--sun)}#banner[data-won=false] #banner-top{color:#ff9a86}
@@ -130,7 +132,7 @@ body:not([data-mode=range]):not(.editing) [data-b=challenge]{display:none}
     <div><div class="row"><span>보호막</span><div class="track"><i id="shield"></i></div><b id="shield-n">100</b></div>
     <div class="row"><span>체력</span><div class="track"><i id="hp"></i></div><b id="hp-n">100</b></div></div>
   </div>
-  <div id="using" hidden><span id="using-name"></span><div><i id="using-bar"></i></div></div><div id="toast"></div>
+  <div id="using" hidden><span id="using-name"></span><div><i id="using-bar"></i></div></div><div id="toast"></div><div id="injuries"><span id="inj-leg" hidden></span><span id="inj-arm" hidden></span></div>
   <div id="dead" hidden><strong>쓰러졌어요</strong><span id="dead-n"></span></div>
   <div id="gun"><small id="gun-name"></small><br><span id="ammo">30</span> <small id="reserve"></small><div id="bar"><div id="reload"></div></div><small id="throw-n"></small></div>
 </div>
@@ -138,7 +140,7 @@ body:not([data-mode=range]):not(.editing) [data-b=challenge]{display:none}
   <div id="pad-move"></div><div id="pad-look"></div><div id="stick"><i></i></div>
   <button data-b="run" id="t-run">달리기</button>
   <button data-b="fire">발사</button><button data-b="aim" id="t-aim">조준</button><button data-b="jump">점프</button><button data-b="low" id="t-low">숙이기</button>
-  <button data-b="reload">장전</button><button data-b="swap" data-label="무기 바꾸기"><span id="other"></span></button><button data-b="throw" data-label="투척">투척 <b id="t-throw"></b></button><button data-b="skill" data-label="영웅 스킬"><span id="t-skill"></span></button>
+  <button data-b="reload">장전</button><button data-b="swap" data-label="무기 바꾸기"><span id="other"></span></button><button data-b="fist" id="t-fist">맨손</button><button data-b="throw" data-label="투척">투척 <b id="t-throw"></b></button><button data-b="skill" data-label="영웅 스킬"><span id="t-skill"></span></button>
   <button data-b="cell" data-label="에너지 셀">셀 <b id="t-cell"></b></button><button data-b="bandage" data-label="붕대">붕대 <b id="t-bandage"></b></button>
   <button data-b="challenge">30초 도전</button><button data-b="pause">메뉴</button>
   <div id="rotate">휴대폰을 가로로 돌려 주세요</div>
@@ -161,10 +163,12 @@ body:not([data-mode=range]):not(.editing) [data-b=challenge]{display:none}
       <form id="join"><input id="code-in" aria-label="방 코드" placeholder="방 코드 6글자" autocomplete="off" spellcheck="false"><button>들어가기</button></form>
     </div>
     <p class="offline">혼자 연습하는 버전이에요.</p>
-    <h2>혼자 연습</h2>
+    <h2>혼자 하기</h2>
+    <button class="wide" id="open-ai">AI와 대결<small>영웅을 고른 AI와 5라운드 선승제로 겨뤄요</small></button>
     <div class="two"><button id="go-range">훈련장</button><button id="go-arena">고른 맵에서 연습</button></div>
     <button class="open-settings">설정</button>
   </section>
+  <section id="ai" hidden><h2>AI와 대결</h2><p id="ai-me"></p><h2>난이도</h2><div class="picks" id="ai-levels"></div><h2>상대 영웅</h2><div class="two" id="ai-heroes"></div><button id="ai-go" class="main">대결 시작</button><button id="ai-back">뒤로</button></section>
   <section id="maps" hidden><h2>맵 고르기</h2><div id="map-list"></div><p>대결에서는 방을 만든 사람이 고른 맵에서 싸워요.</p><button id="maps-done" class="main">이 맵으로</button></section>
   <section id="load" hidden>
     <h2>영웅</h2><div class="picks" id="hero-list"></div>
@@ -200,7 +204,7 @@ body:not([data-mode=range]):not(.editing) [data-b=challenge]{display:none}
   <section id="wait" hidden><p id="wait-msg"></p><div id="code"></div><button id="copy" hidden>코드 복사</button><button id="cancel">취소</button></section>
   <section id="room" hidden><h2 id="room-title"></h2><p id="room-desc"></p><button id="start" class="main">시작하기</button>
     <div class="two"><button class="open-load">영웅과 무장</button><button class="open-settings">설정</button></div><button id="leave">나가기</button>
-    <dl id="help-touch"><dt>왼쪽 화면</dt><dd>끌어서 이동. 놓으면 멈춰요</dd><dt>달리기</dt><dd>켜면 스틱을 미는 방향으로 전력 질주, 끄면 걷기</dd><dt>오른쪽 화면</dt><dd>끌어서 시선 돌리기</dd><dt>발사</dt><dd>누른 채 끌면 쏘면서 조준</dd><dt>스킬</dt><dd>바라보는 쪽으로 영웅 스킬 쓰기</dd><dt>벽</dt><dd>점프해서 벽으로 밀면 기어올라요</dd></dl>
+    <dl id="help-touch"><dt>왼쪽 화면</dt><dd>끌어서 이동. 놓으면 멈춰요</dd><dt>달리기</dt><dd>켜면 스틱을 미는 방향으로 전력 질주, 끄면 걷기</dd><dt>오른쪽 화면</dt><dd>끌어서 시선 돌리기</dd><dt>발사</dt><dd>누른 채 끌면 쏘면서 조준</dd><dt>스킬</dt><dd>바라보는 쪽으로 영웅 스킬 쓰기</dd><dt>벽</dt><dd>벽을 보고 앞으로 밀면 저절로 기어올라요</dd></dl>
     <dl id="help-keys"></dl>
   </section>
 </main>

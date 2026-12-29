@@ -1,6 +1,7 @@
 // 총 모양. 상자와 원통 몇 개로 만들고, 내 손의 총과 상대가 든 총에 같이 쓴다.
 import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
+import { aimArm, armMesh } from './body.js';
 const SPECS = {
   ar: { body: 0.42, guard: 0.3, barrel: 0.2, mag: [0.17, 0.08, -0.18], stock: 0.2, sight: 'dot', tint: 0x2fa39a },
   smg: { body: 0.34, guard: 0.14, barrel: 0.1, mag: [0.22, 0.05, 0], stock: 0.12, sight: 'dot', tint: 0xf0b64a },
@@ -11,10 +12,17 @@ const SPECS = {
   pistol: { body: 0.27, barrel: 0.03, sight: 'iron', tint: 0x2fa39a, small: true },
   revolver: { body: 0.18, barrel: 0.2, sight: 'iron', tint: 0xb98352, small: true, drum: true },
 };
+// 맨손: 주먹 쥔 두 팔
+function createFists() {
+  const g = new THREE.Group(), none = () => { const q = new THREE.Group(); g.add(q); return q; }, mag = none(), bolt = none(); mag.userData.y = bolt.userData.z = 0;
+  const arms = [1, -1].map((d) => { const a = new THREE.Group(); a.add(armMesh([d * 0.13 - 0.03, -0.29, 0.3], [d * 0.07 - 0.12, -0.05, 0])); g.add(a); return a; });
+  g.userData = { mag, bolt, muzzle: -0.2, sightY: 0, support: [0, 0, 0], arms }; return g;
+}
 export function createGunModel(id, hands = true) {
+  if (id === 'fist') return createFists();
   const s = SPECS[id], g = new THREE.Group();
   const mat = (color, metalness = 0.55) => new THREE.MeshStandardMaterial({ color, roughness: 0.38, metalness });
-  const dark = mat(0x27313b), light = mat(id === 'revolver' ? 0xaeb8c0 : 0xd9d4c8, id === 'revolver' ? 0.85 : 0.25), tint = mat(s.tint), glove = mat(0x3a4a5a, 0);
+  const dark = mat(0x27313b), light = mat(id === 'revolver' ? 0xaeb8c0 : 0xd9d4c8, id === 'revolver' ? 0.85 : 0.25), tint = mat(s.tint);
   const add = (geo, m, x, y, z, rx = 0) => { const q = new THREE.Mesh(geo, m); q.position.set(x, y, z); q.rotation.x = rx; g.add(q); return q; };
   const box = (m, w, h, d, x, y, z, rx) => add(new RoundedBoxGeometry(w, h, d, 2, Math.min(w, h, d) * 0.22), m, x, y, z, rx);
   const tube = (m, r, len, y, z) => add(new THREE.CylinderGeometry(r, r, len, 14).rotateX(Math.PI / 2), m, 0, y, z);
@@ -32,9 +40,21 @@ export function createGunModel(id, hands = true) {
   tube(dark, s.pump ? 0.02 : 0.015, s.barrel, 0.012, z - s.barrel / 2); z -= s.barrel;
   if (!s.small) tube(dark, 0.024, 0.06, 0.012, z);
   box(s.small ? tint : dark, 0.05, 0.14, 0.06, 0, -0.09, 0.06, 0.3);
-  if (s.drum) add(new THREE.CylinderGeometry(0.045, 0.045, 0.08, 12).rotateX(Math.PI / 2), dark, 0, 0, -0.02);
+  // 장전할 때만 움직이거나 보이는 부품: 탄창통, 탄피, 덮개, 탄띠, 손에 든 총알
+  const extra = {}, brass = mat(0xd9a441, 0.8), rounds = (n, r, len, R) => { const q = new THREE.Group(); for (let i = 0; i < n; i++) { const c = new THREE.Mesh(new THREE.CylinderGeometry(r, r, len, 8).rotateX(Math.PI / 2), brass); c.position.set(Math.cos((i / n) * 6.283) * R, Math.sin((i / n) * 6.283) * R, 0); q.add(c); } return q; };
+  if (s.drum) {
+    const d = extra.drum = new THREE.Group(); d.position.set(-0.02, -0.045, -0.02); g.add(d);      // 왼쪽 아래의 축을 중심으로 젖혀진다
+    const c = new THREE.Mesh(new THREE.CylinderGeometry(0.045, 0.045, 0.08, 12).rotateX(Math.PI / 2), dark); c.position.set(0.02, 0.045, 0); d.add(c);
+    extra.cases = rounds(6, 0.009, 0.05, 0.026); extra.loader = rounds(6, 0.009, 0.05, 0.026); extra.cases.visible = extra.loader.visible = false; g.add(extra.cases, extra.loader);
+  }
+  if (s.pump) { extra.shell = new THREE.Group(); const c = new THREE.Mesh(new THREE.CylinderGeometry(0.013, 0.013, 0.05, 10).rotateX(Math.PI / 2), mat(0xc8402f, 0.1)), b = new THREE.Mesh(new THREE.CylinderGeometry(0.0135, 0.0135, 0.016, 10).rotateX(Math.PI / 2), brass); b.position.z = 0.03; extra.shell.add(c, b); extra.shell.visible = false; g.add(extra.shell); }
+  if (s.pod) {
+    const l = extra.lid = new THREE.Group(); l.position.set(0, 0.062, 0.05); g.add(l); const c = new THREE.Mesh(new RoundedBoxGeometry(0.066, 0.024, 0.2, 2, 0.006), light); c.position.set(0, 0.006, -0.1); l.add(c);
+    const q = extra.belt = new THREE.Group(); for (let i = 0; i < 7; i++) { const b = new THREE.Mesh(new THREE.CylinderGeometry(0.008, 0.008, 0.06, 8).rotateX(Math.PI / 2), brass), a = i / 6; b.position.set(-0.03 - Math.sin(a * 2.6) * 0.035, 0.045 - a * 0.1, -0.13); q.add(b); } g.add(q);
+  }
   let mag = new THREE.Group();
   if (s.mag) mag = box(dark, s.magW || 0.045, s.mag[0], s.mag[1], 0, -0.04 - s.mag[0] / 2, -0.14, s.mag[2]);
+  if (s.small && !s.drum) mag = box(dark, 0.034, 0.13, 0.042, 0, -0.095, 0.061, 0.3);                       // 권총 탄창은 손잡이 안에 들어 있다
   if (s.stock) box(light, 0.055, 0.1, s.stock, 0, -0.02, back + s.stock / 2);
   if (s.pod) for (const x of [-0.05, 0.05]) box(dark, 0.012, 0.17, 0.012, x, -0.1, front - 0.24, 0.35);
   let sightY = 0.09;
@@ -50,12 +70,32 @@ export function createGunModel(id, hands = true) {
     box(dark, 0.008, 0.026, 0.012, 0, 0.05, z + 0.03);
     for (const x of [-0.014, 0.014]) box(dark, 0.008, 0.022, 0.012, x, 0.05, back - 0.03);
   }
+  // 왼손이 받치는 자리. 상대의 모습에서도 이 자리에 손을 둔다
+  const support = s.small ? [-0.025, -0.115, 0.07] : [0, -0.05, Math.max(front - 0.1, -0.34)];
   if (hands) {
-    box(glove, 0.075, 0.07, 0.1, 0, -0.1, 0.08, 0.3); box(glove, 0.075, 0.075, 0.3, 0.02, -0.15, 0.25, 0.25);
-    if (s.small) box(glove, 0.07, 0.07, 0.09, -0.035, -0.11, 0.05, 0.3); else box(glove, 0.08, 0.06, 0.1, 0, -0.045, front - 0.12);
+    const hand = (from, to) => { const m = armMesh(from, to); g.add(m); return { m, from, to }; };
+    extra.right = hand([0.09, -0.3, 0.4], [0, -0.1, 0.075]);
+    extra.left = s.small ? hand([-0.2, -0.32, 0.34], [-0.03, -0.12, 0.06]) : hand([-0.24, -0.3, front + 0.22], [-0.015, -0.055, front - 0.1]);
   }
-  mag.userData.y = mag.position.y;
+  mag.userData.y = mag.position.y; mag.userData.home = mag.position.clone(); mag.userData.tip = mag.rotation.x;
+  const spots = { left: extra.left?.to || support, right: extra.right?.to || [0, -0.11, 0.09], mag: s.mag ? [-0.02, mag.position.y - s.mag[0] / 2 + 0.03, -0.14] : [-0.02, -0.17, 0.05] };
   slider.userData.z = slider.position.z;
-  g.userData = { mag, bolt: slider, muzzle: z, sightY };
+  g.userData = { mag, bolt: slider, muzzle: z, sightY, support, small: !!s.small, spots, ...extra };
   return g;
+}
+// 장전 동작(reload.js의 값)을 총에 입힌다. pose가 null이면 제자리로
+export function applyReload(g, pose) {
+  const u = g.userData, q = pose || {}; if (!u.spots) return;
+  if (u.mag.userData.home) { const o = q.mag || [0, 0, 0]; u.mag.position.copy(u.mag.userData.home); u.mag.position.x += o[0]; u.mag.position.y += o[1]; u.mag.position.z += o[2]; u.mag.rotation.x = u.mag.userData.tip + (q.magTurn || 0); }
+  for (const side of ['left', 'right']) {
+    const h = u[side]; if (!h) continue; const to = q[side] || h.to;
+    // 손을 따라 팔꿈치도 조금 움직인다
+    aimArm(h.m, h.from.map((v, i) => v + (to[i] - h.to[i]) * (i === 1 ? 0.5 : 0.75)), to);
+  }
+  if (u.lid) u.lid.rotation.x = (q.lid || 0) * 1.25;
+  if (u.belt) { const b = q.belt ?? 1; u.belt.visible = b > 0.02; u.belt.scale.set(1, Math.max(0.05, b), 1); }
+  if (u.drum) u.drum.rotation.z = (q.drum || 0) * 1.7;
+  if (u.cases) { const c = q.cases || 0; u.cases.visible = c > 0 && c < 1; u.cases.position.set(-0.1 - c * 0.04, 0.0 - c * 0.12, 0.05 + c * 0.75); u.cases.rotation.set(c * 2, c, c * 3); u.cases.scale.setScalar(1 + c * 0.8); }
+  if (u.loader) { u.loader.visible = q.loader > 0.5; if (q.left) u.loader.position.set(q.left[0] + 0.01, q.left[1] + 0.01, q.left[2] - 0.06); }
+  if (u.shell) { u.shell.visible = q.shell > 0.5; if (q.left) u.shell.position.set(q.left[0], q.left[1] + 0.035, q.left[2] - 0.045); }
 }

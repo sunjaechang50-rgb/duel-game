@@ -53,6 +53,10 @@ export const sfx = {
     else { tone(0.26, 0.34, 'triangle', 320 + k * 620, 420 + k * 700); tone(0.08, 0.34, 'sawtooth', 640 + k * 1240, 860 + k * 1400); }
   },
   footstep(loud) { hiss(loud ? 0.55 : 0.3, 0.09, 'lowpass', 750); tone(loud ? 0.3 : 0.12, 0.07, 'sine', 120, 60); },
+  whoosh() { hiss(0.3, 0.16, 'bandpass', 700, 0, 1900); },
+  punch() { hiss(0.5, 0.09, 'lowpass', 1300); tone(0.6, 0.13, 'sine', 190, 60); },
+  holster() { hiss(0.16, 0.1, 'bandpass', 900); },
+  draw() { hiss(0.22, 0.09, 'bandpass', 1500); hiss(0.18, 0.06, 'bandpass', 2600, 0.09); },
   charge() { tone(0.4, 0.36, 'sawtooth', 110, 520); hiss(0.25, 0.36, 'bandpass', 600, 0, 2600); },
   dash() { hiss(0.6, 0.3, 'bandpass', 1800, 0, 400); tone(0.4, 0.2, 'triangle', 240, 80); },
   bump() { hiss(0.6, 0.14, 'lowpass', 900); tone(0.6, 0.22, 'sine', 160, 50); },
@@ -83,6 +87,15 @@ export const sfx = {
   down() { tone(0.3, 0.12, 'triangle', 620, 620); tone(0.3, 0.22, 'triangle', 930, 930, 0.08); },
   reload(t = 1.6) { hiss(0.25, 0.05, 'bandpass', 1800, t * 0.1); hiss(0.3, 0.06, 'bandpass', 1200, t * 0.55); hiss(0.35, 0.05, 'bandpass', 2400, t * 0.88); },
   enemy() { hiss(0.22, 0.12, 'lowpass', 2600, 0, 400); tone(0.14, 0.08, 'triangle', 150, 60); },
+  // 장전하는 소리. 탄창 빼기, 끼우기, 노리쇠, 덮개, 탄띠, 쏟아지는 탄피
+  part(kind) {
+    if (kind === 'out') { hiss(0.28, 0.05, 'bandpass', 1700); hiss(0.14, 0.12, 'bandpass', 700, 0.03); }
+    else if (kind === 'in') { hiss(0.38, 0.05, 'bandpass', 1100); tone(0.2, 0.05, 'square', 190, 90); }
+    else if (kind === 'bolt') { hiss(0.3, 0.05, 'bandpass', 2300); hiss(0.36, 0.05, 'bandpass', 1500, 0.09); }
+    else if (kind === 'lid') { hiss(0.3, 0.06, 'bandpass', 900); tone(0.12, 0.05, 'triangle', 420, 240); }
+    else if (kind === 'belt') { for (let i = 0; i < 4; i++) hiss(0.18, 0.03, 'bandpass', 3000, i * 0.05); }
+    else for (let i = 0; i < 6; i++) tone(0.07, 0.09, 'triangle', 2300 + i * 170, 1900, i * 0.035);
+  },
   hurtShield() { tone(0.22, 0.12, 'sawtooth', 520, 260); },
   hurt() { tone(0.4, 0.14, 'sine', 170, 70); hiss(0.2, 0.08, 'lowpass', 900); },
   shieldBreak() { hiss(0.4, 0.35, 'highpass', 2500); tone(0.3, 0.3, 'sawtooth', 900, 120); },

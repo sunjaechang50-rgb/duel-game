@@ -8,6 +8,17 @@ export const V = {
 
 export const createVitals = () => ({ hp: V.hp, shield: V.shield, calm: V.regenDelay, dead: 0, protect: 0 });
 
+// 부상. 총알에 맞아 체력이 깎였을 때만 생긴다(보호막이 다 막으면 생기지 않는다). 시간이 지나거나 붕대를 쓰면 낫는다.
+export const INJURY = { leg: { time: 2, slow: 0.72 }, arm: { time: 2.5, spread: 0.02, aim: 0.008, kick: 1.3 } };
+export const PART = { arm: 1, leg: 2 };
+export const createInjury = () => ({ arm: 0, leg: 0 });
+export function injure(inj, parts, toHp) {
+  if (!(toHp > 0)) return;
+  if (parts & PART.arm) inj.arm = INJURY.arm.time;
+  if (parts & PART.leg) inj.leg = INJURY.leg.time;
+}
+export function stepInjury(inj, dt) { inj.arm = Math.max(0, inj.arm - dt); inj.leg = Math.max(0, inj.leg - dt); }
+
 // 보호막이 먼저 깎이고 남은 피해가 체력으로 간다.
 export function damage(v, amount) {
   if (v.hp <= 0 || v.protect > 0) return null;

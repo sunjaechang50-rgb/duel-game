@@ -1,23 +1,27 @@
+import { punch } from '../src/combat.js';
+
+import { PART, createInjury, createVitals, damage, injure, stepInjury } from '../src/vitals.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { solids } from '../src/map.js';
-import { DT, createPlayer, lookDir } from '../src/physics.js';
+import { DT, createPlayer, lookDir, shove, solidsOf, stepPlayer } from '../src/physics.js';
 import { createTargets, scatter, stepBullet, trace } from '../src/combat.js';
 import { WEAPONS, createGun, damageAt, spreadOf, startReload, stepGun } from '../src/weapons.js';
 import { THROWS, blastDamage, createThrown, createZone, flashAmount, inZone, smokeBlocks, stepThrown } from '../src/throwables.js';
 import { aimAssist } from '../src/touch.js';
 
 // 200을 깎는 데 걸리는 시간. 모두 맞았다고 본다.
-const ttk = (w, dist, head = false) => (Math.ceil(200 / (damageAt(w, head, dist) * w.pellets) - 1e-9) - 1) * w.interval;
+const GUNS = Object.values(WEAPONS).filter((w) => !w.melee);
+const ttk = (w, dist, head = false) => (Math.ceil(200 / (damageAt(w, head ? 'head' : 'torso', dist) * w.pellets) - 1e-9) - 1) * w.interval;
 test('가까운 거리 처치 시간이 서로 비슷하고 거리마다 강한 무기가 다르다', () => {
-  for (const w of Object.values(WEAPONS)) { const t = ttk(w, 5); console.log(w.name, '5m', t.toFixed(2), '20m', ttk(w, 20).toFixed(2), '40m', ttk(w, 40).toFixed(2), '머리', ttk(w, 5, true).toFixed(2)); assert(t >= 1 && t <= 1.7 && ttk(w, 5, true) >= 0.999, `${w.id} ${t} ${ttk(w, 5, true)}`); }
+  for (const w of GUNS) { const t = ttk(w, 5); console.log(w.name, '5m', t.toFixed(2), '20m', ttk(w, 20).toFixed(2), '40m', ttk(w, 40).toFixed(2), '머리', ttk(w, 5, true).toFixed(2)); assert(t >= 1 && t <= 1.7 && ttk(w, 5, true) >= 0.999, `${w.id} ${t} ${ttk(w, 5, true)}`); }
   const best = (d, ids) => ids.sort((a, b) => ttk(WEAPONS[a], d) - ttk(WEAPONS[b], d))[0];
   assert(['smg', 'shotgun'].includes(best(4, ['ar', 'smg', 'lmg', 'shotgun'])));
   assert(!['smg', 'shotgun'].includes(best(25, ['ar', 'smg', 'lmg', 'shotgun'])));
   
 });
 test('탄약: 예비 탄약에서 옮겨 담고 다 떨어지면 장전되지 않는다', () => {
-  for (const w of Object.values(WEAPONS)) {
+  for (const w of GUNS) {
     const g = createGun(w); let shots = 0;
     for (let i = 0; i < 200 / DT; i++) { const e = stepGun(g, true, DT, true); if (e === 'shot') shots++; if (e === 'empty' && !startReload(g)) break; }
     assert.equal(shots, w.mag + w.reserve, w.id); assert.equal(g.reserve, 0); assert(!startReload(g));
@@ -30,12 +34,12 @@ test('단발 총은 누르고 있어도 한 발만, 자동 총은 계속 나간�
 });
 test('조준하면 덜 퍼지고, 저격소총은 조준해야 정확하다', () => {
   const p = createPlayer({ x: 0, y: 0, z: 0, yaw: 0 });
-  for (const w of Object.values(WEAPONS)) { const g = createGun(w); assert(spreadOf(g, p, true) < spreadOf(g, p, false)); }
+  for (const w of GUNS) { const g = createGun(w); assert(spreadOf(g, p, true) < spreadOf(g, p, false)); }
   assert.equal(spreadOf(createGun(WEAPONS.sniper), p, true), 0);
 });
 test('날아가는 총알도 멈춘 상대를 맞히고 벽을 뚫지 않으며, 움직이는 상대는 앞을 쏴야 맞는다', () => {
   const fly = (w, targets, o, d, move = 0) => { const b = { w, p: [...o], v: d.map((v) => v * w.speed), dist: 0 }; for (let i = 0; i < 400; i++) { for (const t of targets) t.x += move * DT; const r = stepBullet(b, targets, solids, DT); if (r) return r; } };
-  for (const w of Object.values(WEAPONS)) {
+  for (const w of GUNS) {
     const t = createTargets([{ x: 14, y: 0, z: 15 }]), o = [14, 1.2, 27];
     assert(fly(w, t, o, [0, 0, -1]).target, w.id);
   }
@@ -65,4 +69,19 @@ test('조준 보조는 가까운 상대 쪽으로만 끌고 벽 뒤는 돕지 �
   const a = aimAssist(e, 0.05, 0, [t], solids, [], DT); assert(a.slow < 1 && a.yaw < 0);
   assert.equal(aimAssist(e, 0.6, 0, [t], solids, [], DT).slow, 1);
   const [h] = createTargets([{ x: 0, y: 0, z: 16 }]); assert.equal(aimAssist([0, 1.6, 24], 0, 0, [h], solids, [], DT).slow, 1);
+});
+test('부위별 피해는 머리, 몸통, 팔, 다리 순서로 크다', () => {
+  for (const w of GUNS) { const d = ['head', 'torso', 'arm', 'leg'].map((p) => damageAt(w, p, 1)); for (let i = 1; i < 4; i++) assert(d[i] < d[i - 1], `${w.id} ${d}`); }
+});
+test('부상은 체력이 깎일 때만 생기고, 팔 부상과 슬라이딩은 탄을 퍼뜨린다', () => {
+  const j = createInjury(), v = createVitals(); let r = damage(v, 60); injure(j, 3, r.toHp); assert.deepEqual(j, { arm: 0, leg: 0 });
+  r = damage(v, 60); injure(j, PART.leg, r.toHp); assert(j.leg > 0 && j.arm === 0); injure(j, PART.arm, r.toHp); assert(j.arm > 0); stepInjury(j, 3); assert.deepEqual(j, { arm: 0, leg: 0 });
+  const g = createGun(WEAPONS.ar), p = { vx: 0, vz: 0, grounded: true };
+  for (const aim of [true, false]) { assert(spreadOf(g, p, aim, 1) > spreadOf(g, p, aim) + 0.005); assert(spreadOf(g, { ...p, low: true, sliding: true }, aim) > spreadOf(g, p, aim) + 0.01); }
+});
+test('맨손: 총보다 훨씬 느리게 쓰러뜨리고, 닿는 거리에서만 맞으며, 밀려난다', () => {
+  const w = WEAPONS.fist, foe = { x: 0, y: 0, z: -1.6, hp: 100 }, far = { ...foe, z: -2.8 }, solids = solidsOf([{ x: 0, z: 0, w: 60, d: 60, y: -1, h: 1 }]);
+  assert(ttk(w, 1, true) > 4); assert.equal(punch([0, 1.62, 0], 0, 0, w.reach, [foe], solids).target, foe); assert(!punch([0, 1.62, 0], 0, 0, w.reach, [far], solids).target);
+  const g = createGun(w); let n = 0; for (let t = 0; t < 3; t += 0.01) n += stepGun(g, true, 0.01) === 'shot'; assert(n >= 4 && n <= 5, `${n}`);
+  const p = createPlayer({ x: 0, y: 0, z: 0, yaw: 0 }); shove(p, 0, w.knock, w.lift); for (let i = 0; i < 120; i++) stepPlayer(p, { fwd: 0, side: 0 }, solids); assert(p.z < -2 && p.z > -4.5, `${p.z}`); assert.equal(p.y, 0);
 });

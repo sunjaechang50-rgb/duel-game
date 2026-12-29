@@ -14,13 +14,14 @@ export const isHero = (id) => typeof id === 'string' && Object.hasOwn(HEROES, id
 
 // windup은 상대가 보고 대처할 수 있는 준비 시간(초)
 export const SKILLS = {
-  wire: { name: '와이어', role: '26m 안의 벽이나 지붕으로 날아가요. 줄이 보이고, 맞으면 끊겨요.', cooldown: 14, windup: 0.2, min: 3, range: 26, speed: 17, time: 1.8 },
-  wall: { name: '방벽', role: '7초 동안 양쪽 총알을 모두 막는 벽을 세워요. 사람과 투척물은 지나가요.', cooldown: 18, windup: 0.4, w: 5, h: 2.6, hp: 180, time: 7, ahead: 1.8 },
-  dash: { name: '돌진', role: '0.35초 준비한 뒤 6m를 돌진해요. 부딪힌 상대는 느려지고 회복이 끊겨요.', cooldown: 12, windup: 0.35, dist: 6, speed: 22, slow: 1.2 },
+  wire: { name: '와이어', role: '26m 안의 벽이나 지붕에 줄을 걸어요. 달리던 속도에 당기는 힘이 더해져 휘어 날아가고, 점프로 놓으면 그대로 날아가요. 맞으면 끊겨요.', cooldown: 14, windup: 0.2, min: 3, range: 26, pull: 40, top: 16, sag: 0.55, time: 2.2 },
+  // 얼음 기둥 n개. w 폭, d 두께, h 높이, hp는 기둥 하나의 내구도
+  wall: { name: '얼음 장벽', role: '두꺼운 얼음 기둥 5개를 순식간에 세워요. 사람, 총알, 투척물을 모두 막고, 기둥마다 따로 부서져요.', cooldown: 18, windup: 0.15, n: 5, w: 1.05, d: 0.8, h: 2.8, hp: 130, time: 7, ahead: 2.2 },
+  dash: { name: '돌진', role: '잠깐 웅크렸다가 5m를 돌진하며 보호막을 25 채워요. 피해는 없지만, 부딪힌 상대는 느려지고 회복이 끊겨요.', cooldown: 12, windup: 0.18, dist: 5, speed: 22, slow: 1.2, shield: 25 },
 };
 export const SLOWED = 0.55;                                      // 돌진에 맞았을 때의 속도 배율
 
-export const createSkill = (kind) => ({ kind, cd: 0, phase: null, t: 0, anchor: null, dir: null, best: 0, stuck: 0, bumped: false });
+export const createSkill = (kind) => ({ kind, cd: 0, phase: null, t: 0, anchor: null, dir: null, len: 0, stuck: 0, bumped: false });
 
 // 'ok' | 'cd'(쿨타임) | 'far'(걸 곳이 없음) | 'air'(공중에서는 못 세움) | 'busy'
 export function startSkill(s, p, eye, solids) {
@@ -37,43 +38,76 @@ export function startSkill(s, p, eye, solids) {
   return 'ok';
 }
 
-// 결과: { force: 이번 틱의 속도 또는 null, scale: 걷는 속도 배율, event: 'go' | 'ready' | 'end' | null }
+// 결과: { force: 이번 틱의 속도 또는 null, rope: 매달린 줄 또는 null, scale: 걷는 속도 배율, event: 'go' | 'ready' | 'end' | null }
 export function stepSkill(s, p, dt, cut = false) {
-  const k = SKILLS[s.kind], out = { force: null, scale: 1, event: null };
+  const k = SKILLS[s.kind], out = { force: null, rope: null, scale: 1, event: null };
   if (s.cd > 0 && (s.cd = Math.max(0, s.cd - dt)) === 0) out.event = 'ready';
   if (!s.phase) return out;
   const end = () => { s.phase = null; s.anchor = null; out.event = 'end'; };
   if (cut && s.kind === 'wire') { end(); return out; }
   s.t -= dt;
   if (s.phase === 'wind') {
-    out.scale = s.kind === 'wire' ? 1 : 0.4;
+    out.scale = s.kind === 'dash' ? 0.4 : 1;
     if (s.t > 0) return out;
     if (s.kind === 'wall') { end(); return out; }
-    s.phase = 'go'; s.t = s.kind === 'wire' ? k.time : k.dist / k.speed; s.best = Infinity; s.stuck = 0; out.event = 'go';
+    s.phase = 'go'; s.t = s.kind === 'wire' ? k.time : k.dist / k.speed; s.len = Infinity; s.stuck = 0; out.event = 'go';
+    if (s.kind === 'wire' && p.grounded) p.vy = 4.5;            // 땅에서 걸면 가볍게 발을 뗀다. 달리던 속도는 그대로 남는다
   }
   if (s.kind === 'dash') {
     if (s.t <= 0 || s.bumped) { p.vx = s.dir[0] * 6; p.vz = s.dir[1] * 6; end(); return out; }
     out.force = [s.dir[0] * k.speed, null, s.dir[1] * k.speed];
     return out;
   }
-  const d = s.anchor.map((v, i) => v - [p.x, p.y + 0.9, p.z][i]), len = Math.hypot(...d);
-  if (len < s.best - 0.03) { s.best = len; s.stuck = 0; } else s.stuck += dt;
-  if (s.t <= 0 || len < 1.2 || s.stuck > 0.12) { p.vy = Math.max(p.vy, 7); end(); return out; }     // 끝에서 살짝 튀어 올라 난간을 넘는다
-  out.force = d.map((v) => (v / len) * k.speed);
+  // 줄은 짧아지기만 한다. 실제 움직임은 stepPlayer가 지금 속도, 당기는 힘, 중력을 더해 계산한다
+  const len = Math.hypot(s.anchor[0] - p.x, s.anchor[1] - p.y - 0.9, s.anchor[2] - p.z);
+  s.len = Math.min(s.len, len); s.stuck = Math.hypot(p.vx, p.vy, p.vz) < 2.5 ? s.stuck + dt : 0;
+  if (len < 1.5) p.vy = Math.max(p.vy, 4.5);                     // 건 곳에 닿으면 난간을 짚을 만큼만 떠오른다
+  if (s.t <= 0 || len < 1.5 || s.stuck > 0.15) { end(); return out; }      // 놓은 뒤에도 속도가 이어진다
+  out.rope = { anchor: s.anchor, len: s.len, pull: k.pull, top: k.top, sag: k.sag };
   return out;
 }
 
-// 방벽. 두 컴퓨터가 같은 벽을 들고 있고, 각자 준 피해를 서로 알려 준다.
-export function createBarrier(p, solids, id, mine) {
+// 얼음 장벽. 기둥 하나하나가 따로 부서지는 방벽이고, solids.barriers에 들어간다.
+// 두 컴퓨터가 같은 자리 정보로 같은 기둥을 만들고, 각자 준 피해를 서로 알려 준다. id는 8의 배수
+export function wallSpot(p, solids, id) {
   const k = SKILLS.wall, x = p.x - Math.sin(p.yaw) * k.ahead, z = p.z - Math.cos(p.yaw) * k.ahead;
   const down = rayWorld([p.x, p.y + 0.5, p.z], [0, -1, 0], solids);
-  return { id, x, y: p.y + 0.5 - (down ? down.t : 0.5), z, yaw: Math.atan2(Math.sin(p.yaw), Math.cos(p.yaw)), hp: k.hp, age: 0, mine };
+  return { id, x, y: p.y + 0.5 - (down ? down.t : 0.5), z, yaw: Math.atan2(Math.sin(p.yaw), Math.cos(p.yaw)) };
+}
+export function createWall(q, solids, mine) {
+  const k = SKILLS.wall, list = [];
+  for (let i = 0; i < k.n; i++) {
+    const o = (i - (k.n - 1) / 2) * k.w, x = q.x + Math.cos(q.yaw) * o, z = q.z - Math.sin(q.yaw) * o, from = q.y + 1.2;
+    if (solids.some((s) => x > s.min[0] && x < s.max[0] && z > s.min[2] && z < s.max[2] && from > s.min[1] && from < s.max[1])) continue;      // 맵의 벽 속에는 세우지 않는다
+    const down = rayWorld([x, from, z], [0, -1, 0], solids);
+    list.push({ id: q.id + i, i, x, y: down && down.t < 4 ? from - down.t : q.y, z, yaw: q.yaw, hp: k.hp, age: 0, mine });
+  }
+  return list;
 }
 export const barrierUp = (b) => b.hp > 0 && b.age >= SKILLS.wall.windup && b.age < SKILLS.wall.time;
+const local = (b, x, z) => { const c = Math.cos(b.yaw), s = Math.sin(b.yaw); return [x * c - z * s, x * s + z * c]; };
 export function rayBarrier(o, d, b) {
-  const k = SKILLS.wall, c = Math.cos(b.yaw), s = Math.sin(b.yaw);
-  const turn = (x, z) => [x * c - z * s, x * s + z * c];
-  const [ox, oz] = turn(o[0] - b.x, o[2] - b.z), [dx, dz] = turn(d[0], d[2]);
-  const h = rayBox([ox, o[1] - b.y, oz], [dx, d[1], dz], [-k.w / 2, 0, -0.06], [k.w / 2, k.h, 0.06]);
-  return h && { t: h.t, normal: [s * Math.sign(-dz || 1), 0, c * Math.sign(-dz || 1)] };
+  const k = SKILLS.wall, [ox, oz] = local(b, o[0] - b.x, o[2] - b.z), [dx, dz] = local(b, d[0], d[2]);
+  const h = rayBox([ox, o[1] - b.y, oz], [dx, d[1], dz], [-k.w / 2, 0, -k.d / 2], [k.w / 2, k.h, k.d / 2]);
+  if (!h) return null;
+  const c = Math.cos(b.yaw), s = Math.sin(b.yaw);
+  return { t: h.t, normal: h.axis === 1 ? [0, h.sign, 0] : h.axis === 0 ? [c * h.sign, 0, -s * h.sign] : [s * h.sign, 0, c * h.sign] };
+}
+// 점(반지름 r)이 얼음 속인지
+export const inIce = (solids, p, r) => (solids.barriers || []).some((b) => { if (!barrierUp(b)) return false; const k = SKILLS.wall, [x, z] = local(b, p[0] - b.x, p[2] - b.z); return Math.abs(x) < k.w / 2 + r && Math.abs(z) < k.d / 2 + r && p[1] + r > b.y && p[1] - r < b.y + k.h; });
+// 사람을 얼음 밖으로 밀어낸다. from은 움직이기 전 자리. 위에 올라설 수도 있다
+export function blockByIce(p, solids, from, half, stuck) {
+  for (const b of solids.barriers || []) {
+    if (!barrierUp(b)) continue;
+    const k = SKILLS.wall, hw = k.w / 2 + half, hd = k.d / 2 + half, [x, z] = local(b, p.x - b.x, p.z - b.z), top = b.y + k.h;
+    if (Math.abs(x) >= hw || Math.abs(z) >= hd || p.y >= top || p.y + p.h <= b.y) continue;
+    if (p.y > top - 0.4 && p.vy <= 0) { if (!p.grounded) p.landed = -p.vy; p.y = top; p.vy = 0; p.grounded = true; continue; }
+    const [fx, fz] = local(b, from.x - b.x, from.z - b.z), side = Math.abs(fx) >= hw - 1e-3 && Math.abs(fz) < hd - 1e-3;
+    const nx = side ? hw * Math.sign(fx) : x, nz = side ? z : hd * (Math.sign(Math.abs(fz) > 0.01 ? fz : z) || 1), c = Math.cos(b.yaw), s = Math.sin(b.yaw);
+    const wx = b.x + nx * c + nz * s, wz = b.z - nx * s + nz * c;
+    if (stuck(wx, wz)) { if (!stuck(from.x, from.z)) { p.x = from.x; p.z = from.z; p.vx = p.vz = 0; } continue; }
+    p.x = wx; p.z = wz;
+    let [vx, vz] = local(b, p.vx, p.vz); if (side) { if (vx * nx < 0) vx = 0; } else if (vz * nz < 0) vz = 0;
+    p.vx = vx * c + vz * s; p.vz = -vx * s + vz * c;
+  }
 }

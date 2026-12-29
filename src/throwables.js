@@ -2,6 +2,7 @@
 // 직접 다치게 하는 장비(세열, 소이)는 1회성, 싸움을 돕는 장비(연막, 섬광, 최루)는 쿨타임으로 나눴다.
 // 투척 장비. 두 컴퓨터가 같은 계산을 하고, 피해와 효과는 각자 자기에게만 적용한다.
 import { lookDir, rayWorld } from './physics.js';
+import { barrierUp, inIce, rayBarrier } from './skills.js';
 
 export const THROWS = {
   frag: { name: '세열수류탄', role: '2초 뒤 터져요. 가까울수록 크게 다쳐요.', cooldown: 0, fuse: 2, radius: 7, damage: 140 },
@@ -17,7 +18,7 @@ export function createThrown(kind, pos, yaw, pitch, mine) {
   const d = lookDir(yaw, pitch).map((v) => v * THROW.speed); d[1] += THROW.up;
   return { kind, p: [...pos], v: d, age: 0, mine };
 }
-const inside = (solids, p) => solids.some((s) => [0, 1, 2].every((i) => p[i] + THROW.size > s.min[i] && p[i] - THROW.size < s.max[i]));
+const inside = (solids, p) => solids.some((s) => [0, 1, 2].every((i) => p[i] + THROW.size > s.min[i] && p[i] - THROW.size < s.max[i])) || inIce(solids, p, THROW.size);
 
 // 터질 때가 되면 true
 export function stepThrown(g, solids, dt) {
@@ -51,7 +52,8 @@ export const zoneScale = (z) => Math.max(0, Math.min(1, z.age / 0.7, (THROWS[z.k
 const clear = (a, b, solids) => {
   const d = b.map((v, i) => v - a[i]), len = Math.hypot(...d);
   if (len < 0.01) return true;
-  const h = rayWorld(a, d.map((v) => v / len), solids);
+  const n = d.map((v) => v / len), h = rayWorld(a, n, solids);
+  for (const b of solids.barriers || []) if (barrierUp(b)) { const q = rayBarrier(a, n, b); if (q && q.t < len - 0.05) return false; }
   return !h || h.t >= len - 0.05;
 };
 export function inZone(z, x, y, zz, solids) {
@@ -80,3 +82,5 @@ export function flashAmount(p, eye, yaw, pitch, solids, zones) {
   const face = lookDir(yaw, pitch).reduce((s, v, i) => s + v * d[i], 0) / (len || 1);
   return (face > 0.4 ? 1 : face > -0.2 ? 0.55 : 0.2) * (1 - (0.5 * len) / THROWS.flash.radius);
 }
+// 폭발이 얼음 기둥에 주는 피해
+export function blastIce(p, b) { const k = THROWS.frag, d = Math.hypot(b.x - p[0], b.y + 1 - p[1], b.z - p[2]); return d < k.radius ? Math.round(k.damage * 1.3 * (1 - d / k.radius)) : 0; }

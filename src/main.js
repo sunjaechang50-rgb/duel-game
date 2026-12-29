@@ -1,18 +1,21 @@
 import { MAPS, isMap } from './maps.js';
 import { ACTIONS, applyLayout, bind, cleanKeys, cleanLayout, createEditor, defaultKeys, keyName } from './controls.js';
 import * as training from './training.js';
-import { DT, P, solidsOf, createPlayer, stepPlayer, eyeY } from './physics.js';
-import { createTargets, scatter, stepBullet, stepReturnFire, stepTarget, trace, RETURN_FIRE } from './combat.js';
-import { WEAPONS, createGun, damageAt, isWeapon, recoilOf, spreadOf, startReload, stepGun } from './weapons.js';
-import { THROW, THROWS, blastDamage, createThrown, createZone, flashAmount, hasZone, inZone, isThrow, smokeBlocks, stepThrown } from './throwables.js';
+import { DT, P, solidsOf, createPlayer, shove, stepPlayer, eyeY } from './physics.js';
+import { createTargets, punch, scatter, stepBullet, stepReturnFire, stepTarget, trace, RETURN_FIRE } from './combat.js';
+import { HOLSTER, WEAPONS, createGun, damageAt, isWeapon, recoilOf, spreadOf, startReload, stepGun } from './weapons.js';
+import { THROW, THROWS, blastDamage, blastIce, createThrown, createZone, flashAmount, hasZone, inZone, isThrow, smokeBlocks, stepThrown } from './throwables.js';
 import { aimAssist, createTouch } from './touch.js';
-import { V, createVitals, damage, stepVitals } from './vitals.js';
+import { INJURY, PART, V, createInjury, createVitals, damage, injure, stepInjury, stepVitals } from './vitals.js';
+import { LEVELS, createBot } from './bot.js';
 import { ITEMS, createBag, RULES, createField, nearItem, stepBag, stepCore, stepField, stepStations, takeItem, useItem } from './items.js';
 import { CODE, cleanCode, createNet } from './net.js';
+import { reloadPose, reloadSounds } from './reload.js';
+import { applyReload } from './models.js';
 import { createRemote, moveRemote, packState, receiveState } from './remote.js';
 import { createAvatar, createDummy, createItem, createView } from './view.js';
 import { setVolume, sfx, spatial, unlock } from './sound.js';
-import { HEROES, SKILLS, SLOWED, createBarrier, createSkill, isHero, startSkill, stepSkill } from './skills.js';
+import { HEROES, SKILLS, SLOWED, createWall, createSkill, isHero, startSkill, stepSkill, wallSpot } from './skills.js';
 import { M, createMatch, packMatch, receiveMatch, stepMatch, zoneRadius } from './match.js';
 
 const $ = (id) => document.getElementById(id);
@@ -26,7 +29,7 @@ catch (e) {
 }
 
 // ── 설정 ──
-const settings = { sens: 1, fov: 85, vol: 50, armed: true, best: 0, bullets: 'hitscan', assist: true, map: 'colosseum', run: true, quality: 'auto', keys: null, layout: null, opacity: 0.85, hero: 'swift', picks: null };
+const settings = { sens: 1, fov: 85, vol: 50, armed: true, best: 0, bullets: 'hitscan', assist: true, map: 'colosseum', run: true, quality: 'auto', keys: null, layout: null, opacity: 0.85, hero: 'swift', picks: null, ai: 'normal', aiHero: 'any' };
 try { Object.assign(settings, JSON.parse(localStorage.getItem('duel-settings') || '{}')); } catch { /* 저장소를 못 쓰면 기본값 */ }
 const fmt = { sens: (v) => v.toFixed(2), fov: (v) => `${v}°`, vol: (v) => `${v}%` };
 for (const k of Object.keys(fmt)) {
@@ -46,6 +49,8 @@ for (const k of ['armed', 'assist']) {
 // 저장된 값이 이상하면 기본값으로
 if (!isHero(settings.hero)) settings.hero = 'swift';
 settings.picks = Object.fromEntries(Object.keys(HEROES).map((h) => [h, settings.picks?.[h] === 1 ? 1 : 0]));
+if (!Object.hasOwn(LEVELS, settings.ai)) settings.ai = 'normal';
+if (settings.aiHero !== 'any' && !isHero(settings.aiHero)) settings.aiHero = 'any';
 const hero = () => HEROES[settings.hero], loadout = () => hero().loads[settings.picks[settings.hero]];
 if (!isMap(settings.map)) settings.map = 'colosseum';
 settings.keys = cleanKeys(settings.keys); settings.layout = cleanLayout(settings.layout);
@@ -58,7 +63,7 @@ let mode = 'arena', mapId = settings.map, world = MAPS[mapId], side = 0;        
 const player = createPlayer(world.spawns[0]);
 let guns = [createGun(), createGun(WEAPONS.pistol)], gun = guns[0];
 const pouch = { kind: 'frag', ready: true, cd: 0, release: 0 };
-let tilt = 0, racked = true, drawn = 0, sinceShot = 9, sprint = 0, climb = 0, dip = 0;         // 총을 들고 있는 모습의 애니메이션 값
+let pumped = 1, racked = true, drawn = 0, sinceShot = 9, sprint = 0, climb = 0, dip = 0;         // 총을 들고 있는 모습의 애니메이션 값
 let bullets = [], grenades = [], zones = [], landed = new Map(), hostBullets = 'hitscan', sentBullets = '';
 const bulletMode = () => (mode === 'duel' && !isHost ? hostBullets : settings.bullets);
 let blind = 0, gas = 0, burn = 0, freshShot = 0, touchMode = false, touchLow = false;
@@ -77,7 +82,11 @@ let remote = createRemote(), avatar = null, entered = false, life = 0, seq = 0, 
 let match = createMatch(), again = false, roundSeen = 0, zoneTick = 0, report = null, rs = freshRound(), coreSeen = false;
 let skill = createSkill('wire'), barriers = [], barrierId = 0, wallHits = new Map(), slowed = 0, cut = false, healTick = 0;
 const ears = { step: 0, heal: 0, using: null, slide: false, climb: false, wind: false, go: false, w: '', time: 0 };      // 상대의 소리
-function freshRound() { return { taken: 0, shots: 0, hits: 0, heads: 0, healed: 0, skill: 0, skillHits: 0, by: '', lost: false }; }
+function freshRound() { return { taken: 0, shots: 0, hits: 0, heads: 0, healed: 0, skill: 0, skillHits: 0, by: '', lost: false, parts: { head: 0, torso: 0, arm: 0, leg: 0 } }; }
+// AI와 대결할 때는 bot이 연결된 친구 역할을 한다. 시간은 게임 속 시간(sim)을 쓴다.
+let bot = null, sim = 0, inj = createInjury();
+const tell = (d) => { if (bot) bot.receive(d); else net.send(d); };
+const clock = () => (bot ? sim * 1000 : performance.now());
 const fighting = () => mode !== 'duel' || match.ph === 'fight';
 const frozen = () => mode === 'duel' && match.ph === 'prep';
 const picking = () => (mode === 'duel' ? frozen() : vitals.hp <= 0);
@@ -85,7 +94,7 @@ const picking = () => (mode === 'duel' ? frozen() : vitals.hp <= 0);
 const challenge = { left: 0, downs: 0 };
 
 function setMode(next, mySide = 0, map = settings.map) {
-  mode = next; side = mySide; mapId = map;
+  mode = next; side = mySide; mapId = map; bot = null; sim = 0; inj = createInjury();
   world = next === 'range' ? RANGE : next === 'duel' ? { ...MAPS[map], targets: [] } : MAPS[map];
   for (const d of dummies) d.g.removeFromParent();
   avatar?.g.removeFromParent(); avatar = null;
@@ -121,6 +130,7 @@ function press(code) {
   else if (a === 'reload') reload();
   else if (a === 'gun1') swapTo(0);
   else if (a === 'gun2') swapTo(1);
+  else if (a === 'fist') swapTo(2);
   else if (a === 'swap') swapTo(guns.indexOf(gun) ? 0 : 1);
   else if (a === 'throw') toss();
   else if (a === 'skill') cast();
@@ -190,6 +200,7 @@ const touch = createTouch($('touch'), {
     if (b === 'low') { touchLow = !touchLow; pressed.low = touchLow; }
     if (b === 'reload') reload();
     if (b === 'swap') swapTo(guns.indexOf(gun) ? 0 : 1);
+    if (b === 'fist') swapTo(guns.indexOf(gun) === 2 ? 0 : 2);
     if (b === 'throw') toss();
     if (b === 'skill') cast();
     if (b === 'cell' || b === 'bandage') use(b);
@@ -229,7 +240,7 @@ async function begin() {
 
 // 메뉴 화면: home 처음, wait 연결 기다림, room 입장 전이나 일시정지
 function show(name, note = '') {
-  for (const k of ['home', 'wait', 'room', 'load', 'maps', 'settings']) $(k).hidden = k !== name;
+  for (const k of ['home', 'ai', 'wait', 'room', 'load', 'maps', 'settings']) $(k).hidden = k !== name;
   $('notice').textContent = note;
 }
 function room(title, button, desc) {
@@ -244,6 +255,20 @@ $('start').addEventListener('click', begin);
 $('leave').addEventListener('click', () => leave());
 $('go-range').addEventListener('click', () => { setMode('range'); room('훈련장', '시작하기', '왼쪽은 사격장, 가운데는 교전 연습, 오른쪽은 이동 코스예요. 30초 도전으로 기록도 잴 수 있어요.'); begin(); });
 $('go-arena').addEventListener('click', () => { setMode('arena'); room(`${MAPS[mapId].name} 연습`, '시작하기', '실제 대결이 열리는 맵에서 과녁과 싸워요.'); begin(); });
+// AI와 대결
+function drawAi() {
+  $('ai-levels').replaceChildren(...Object.entries(LEVELS).map(([id, q]) => { const b = choice(q.name, { easy: '처음이라면', normal: '피하고 숨어요', hard: '빠르고 정확해요' }[id], settings.ai === id); b.addEventListener('click', () => { settings.ai = id; save(); drawAi(); }); return b; }));
+  $('ai-heroes').replaceChildren(...[['any', '무작위', '매번 달라요'], ...Object.entries(HEROES).map(([id, h]) => [id, h.name, h.kind])].map(([id, n, t]) => { const b = choice(n, t, settings.aiHero === id); b.addEventListener('click', () => { settings.aiHero = id; save(); drawAi(); }); return b; }));
+  text('ai-me', `나는 ${hero().name}, 맵은 ${MAPS[settings.map].name}이에요.`);
+}
+function startBot(foe = settings.aiHero, level = settings.ai) {
+  const ids = Object.keys(HEROES), h = foe === 'any' ? ids[Math.floor(Math.random() * ids.length)] : foe;
+  setMode('duel', 0, settings.map); isHost = true;
+  bot = createBot({ world: { ...world }, hero: h, level, side: 1, say: onMessage, env: { zones: () => zones, barriers: () => barriers, items: () => field.list } });
+}
+$('open-ai').addEventListener('click', () => { drawAi(); show('ai'); });
+$('ai-back').addEventListener('click', () => show('home'));
+$('ai-go').addEventListener('click', () => { startBot(); room('AI와 대결', '시작하기', `${LEVELS[bot.level].name} 난이도의 ${HEROES[bot.hero].name}과 5라운드 선승제로 겨뤄요. 메뉴를 열면 잠시 멈춰요.`.replace('제비과', '제비와').replace('번개과', '번개와')); begin(); });
 $('host').addEventListener('click', () => { waiting('방을 만드는 중이에요.'); net.host(); });
 $('join').addEventListener('submit', (e) => {
   e.preventDefault();
@@ -318,7 +343,7 @@ function drawKeys() {
     return [l, b];
   }));
   const k = (...a) => a.map((q) => keyName(settings.keys[q])).join(' ');
-  const rows = [[k('fwd', 'left', 'back', 'right'), '달리기'], [k('jump'), '점프. 벽 앞에서 앞으로 밀면 기어올라요'], [k('low'), '슬라이딩, 앉기'], [k('fire'), '쏘기'], [k('aim'), '조준'], [k('reload'), '재장전'], [k('swap'), '무기 바꾸기'], [k('throw'), '투척 장비'], [k('skill'), '영웅 스킬'], [k('cell'), '에너지 셀 (보호막 +50)'], [k('bandage'), '붕대 (체력 +40)']];
+  const rows = [[k('fwd', 'left', 'back', 'right'), '달리기'], [k('jump'), '점프. 벽 앞에서 앞으로 가며 누르면 기어올라요'], [k('low'), '슬라이딩, 앉기'], [k('fire'), '쏘기'], [k('aim'), '조준'], [k('reload'), '재장전'], [k('swap'), '무기 바꾸기'], [k('throw'), '투척 장비'], [k('skill'), '영웅 스킬'], [k('cell'), '에너지 셀 (보호막 +50)'], [k('bandage'), '붕대 (체력 +40)']];
   $('help-keys').replaceChildren(...rows.flatMap(([a, b]) => { const t = document.createElement('dt'), d = document.createElement('dd'); t.textContent = a; d.textContent = b; return [t, d]; }));
   hintKeys();
 }
@@ -381,20 +406,21 @@ function onMessage(m) {
   }
   if (mode !== 'duel') return;
   if (m.t === 'm' && !isHost) { if (receiveMatch(match, m)) onPhase(); return; }
-  if (m.t === 'z' && Array.isArray(m.v) && m.v.length === 8 && m.v.every((v) => Number.isFinite(v) && v >= 0 && v < 1e6)) { report = { r: m.r, v: m.v, by: isWeapon(m.w) ? m.w : '' }; return; }
+  if (m.t === 'z' && Array.isArray(m.v) && m.v.length === 11 && m.v.every((v) => Number.isFinite(v) && v >= 0 && v < 1e6)) { report = { r: m.r, v: m.v, by: isWeapon(m.w) ? m.w : '' }; return; }
   if (m.t === 'b' && Number.isFinite(m.d)) { const b = barriers.find((q) => q.id === m.id); if (b && m.d > 0) { b.hp -= Math.min(300, m.d); if (b.mine) rs.skillHits += Math.min(300, m.d); } return; }
   if (m.t === 'x') {
     const b = m.b;
-    if (m.k === 'wall' && b && Number.isInteger(b.id) && vec([b.x, b.y, b.z]) && Number.isFinite(b.yaw) && barriers.length < 6) { barriers.push({ id: b.id, x: b.x, y: b.y, z: b.z, yaw: b.yaw, hp: SKILLS.wall.hp, age: 0, mine: false }); heard(b, 40, () => sfx.wall()); }
+    if (m.k === 'wall' && b && Number.isInteger(b.id) && vec([b.x, b.y, b.z]) && Number.isFinite(b.yaw) && barriers.length < 16) { barriers.push(...createWall({ id: b.id, x: b.x, y: b.y, z: b.z, yaw: b.yaw }, world.solids, false)); heard(b, 40, () => sfx.wall()); }
     else if (m.k === 'bump' && m.life === life && fighting() && vitals.hp > 0) {
-      slowed = SKILLS.dash.slow; hurt = Math.max(hurt, 0.5); hurtFrom = [remote.x, remote.y, remote.z]; sfx.bump();
+      slowed = SKILLS.dash.slow; sfx.bump();
       toast(bag.using ? '돌진에 맞아 회복이 끊겼어요!' : '돌진에 맞아 느려졌어요'); bag.using = null;
     }
     return;
   }
   if (m.t === 's') {
     const before = remote.deaths;
-    if (receiveState(remote, m, performance.now()) && remote.deaths > before) { sfx.down(); toast('상대를 쓰러뜨렸어요!'); hitTimer = 0.28; $('hit').className = 'down'; }
+    if (receiveState(remote, m, clock()) && remote.deaths > before) { sfx.down(); toast('상대를 쓰러뜨렸어요!'); hitTimer = 0.28; $('hit').className = 'down'; }
+  } else if (m.t === 'f' && m.w === 'fist') { remote.punch = (remote.punch || 0) + 1; heard(remote, 16, () => sfx.whoosh());
   } else if (m.t === 'f' && isWeapon(m.w) && Array.isArray(m.d) && m.d.length <= 12 && m.d.every(vec)) {   // 상대가 쐈다. 여기서는 보여 주기만 한다.
     const h = remote.y + remote.h - 0.55, s = Math.sin(remote.yaw), c = Math.cos(remote.yaw), w = WEAPONS[m.w];
     const from = [remote.x + 0.16 * c - s, h, remote.z - 0.16 * s - c];
@@ -408,29 +434,30 @@ function onMessage(m) {
   } else if (m.t === 'd' && Number.isFinite(m.d)) {                // 내 투척 장비에 상대가 다쳤다
     marker(false, false); sfx.hit(); number(Math.round(Math.min(250, Math.max(0, m.d))), false, [remote.x, remote.y + remote.h * 0.7, remote.z], remote.shield > 0);
   } else if (m.t === 'h' && m.life === life && Number.isFinite(m.d)) {
-    if (entered) hurtBy(Math.min(250, Math.max(0, m.d)), [remote.x, remote.y, remote.z], false, isWeapon(m.w) ? WEAPONS[m.w].name : '');
-  } else if (m.t === 'q') net.send({ t: 'r', ts: m.ts });
+    if (entered && fighting() && m.w === 'fist' && vitals.hp > 0) { shove(player, remote.yaw, WEAPONS.fist.knock, WEAPONS.fist.lift); sfx.punch(); cut = true; }
+    if (entered) hurtBy(Math.min(250, Math.max(0, m.d)), [remote.x, remote.y, remote.z], false, isWeapon(m.w) ? WEAPONS[m.w].name : '', Number.isInteger(m.p) ? m.p & 3 : 0);
+  } else if (m.t === 'q') tell({ t: 'r', ts: m.ts });
   else if (m.t === 'r' && Number.isFinite(m.ts)) ping = Math.min(9999, Math.max(0, Math.round(performance.now() - m.ts)));
   else if (m.t === 'i' && !isHost && Array.isArray(m.list) && Number.isInteger(m.n) && m.n > (field.n || 0)) {
     field.n = m.n;
     field.list = m.list.slice(0, RULES.maxPairs * 2).filter((q) => q && ITEMS[q.kind] && Number.isInteger(q.id) && vec([q.x, q.y, q.z]));
   } else if (m.t === 'p' && isHost) {                              // 손님이 집으려 한다. 먼저 온 사람이 갖는다.
     const kind = takeItem(field, m.id);
-    if (kind) net.send({ t: 'g', kind });
+    if (kind) tell({ t: 'g', kind });
   } else if (m.t === 'g' && !isHost && ITEMS[m.kind]) gain(m.kind);
 }
 let matchTimer = 0, sentPhase = -1;
 function sync(dt) {
-  if (mode !== 'duel' || !net.live) return;
+  if (mode !== 'duel' || (bot ? !running() : !net.live)) return;
   sendTimer += dt; pingTimer += dt;
-  if (sendTimer >= 1 / 30) { sendTimer = Math.min(sendTimer - 1 / 30, 1 / 30); net.send(packState(++seq, performance.now(), player, vitals, life, stats.deaths, entered, bag.using, gun.w.id, { hero: settings.hero, round: roundSeen, again, phase: skill.phase, anchor: skill.anchor })); }
-  if (pingTimer >= 1) { pingTimer = 0; net.send({ t: 'q', ts: performance.now() }); }
+  if (sendTimer >= 1 / 30) { sendTimer = Math.min(sendTimer - 1 / 30, 1 / 30); tell(packState(++seq, clock(), player, vitals, life, stats.deaths, entered, bag.using, gun.w.id, { hero: settings.hero, round: roundSeen, again, phase: skill.phase, anchor: skill.anchor, loading: gun.reloading > 0, hurt: (inj.arm > 0 ? PART.arm : 0) | (inj.leg > 0 ? PART.leg : 0) })); }
+  if (pingTimer >= 1) { pingTimer = 0; tell({ t: 'q', ts: performance.now() }); }
   if (isHost) {
-    matchTimer -= dt; if (matchTimer <= 0 || sentPhase !== match.q) { matchTimer = 0.5; sentPhase = match.q; net.send(packMatch(match)); }
+    matchTimer -= dt; if (matchTimer <= 0 || sentPhase !== match.q) { matchTimer = 0.5; sentPhase = match.q; tell(packMatch(match)); }
     resend -= dt;                                               // 먼저 도착해 버려진 소식이 있을 수 있어 2초마다 다시 알린다
-    if (sentBullets !== settings.bullets || resend <= 0) { sentBullets = settings.bullets; resend = 2; fieldSent = null; net.send({ t: 'c', b: sentBullets, m: mapId }); }
+    if (sentBullets !== settings.bullets || resend <= 0) { sentBullets = settings.bullets; resend = 2; fieldSent = null; tell({ t: 'c', b: sentBullets, m: mapId }); }
     const now = field.list.map((q) => q.id).join();
-    if (now !== fieldSent) { fieldSent = now; field.n = (field.n || 0) + 1; net.send({ t: 'i', n: field.n, list: field.list }); }
+    if (now !== fieldSent) { fieldSent = now; field.n = (field.n || 0) + 1; tell({ t: 'i', n: field.n, list: field.list }); }
   }
 }
 function gain(kind) {
@@ -468,7 +495,7 @@ function respawn() {
   Object.assign(player, createPlayer(world.spawns[side])); life++;
   Object.assign(bag, createBag()); equipLoadout(); blind = gas = 0; touchLow = false;
   prev.x = player.x; prev.y = eyeY(player); prev.z = player.z;
-  recoil = 0; slowed = 0; if (mode !== 'duel') sfx.respawn();
+  recoil = 0; slowed = 0; inj = createInjury(); if (mode !== 'duel') sfx.respawn();
 }
 function clearField() { bullets = []; grenades = []; zones = []; barriers = []; landed.clear(); wallHits.clear(); }
 
@@ -479,7 +506,7 @@ function onPhase() {
   else if (match.ph === 'fight') { sfx.go(); toast('싸움 시작!'); }
   else if (match.ph === 'end') {
     const w = Object.values(WEAPONS).find((q) => q.name === rs.by);
-    net.send({ t: 'z', r: match.round, w: w?.id, v: [rs.taken, rs.shots, rs.hits, rs.heads, rs.healed, rs.skill, rs.skillHits, Math.round(Math.max(0, vitals.hp) + vitals.shield)] });
+    tell({ t: 'z', r: match.round, w: w?.id, v: [rs.taken, rs.shots, rs.hits, rs.parts.head, rs.healed, rs.skill, rs.skillHits, Math.round(Math.max(0, vitals.hp) + vitals.shield), rs.parts.torso, rs.parts.arm, rs.parts.leg] });
     if (match.winner === side) sfx.win(); else if (match.winner >= 0) sfx.lose();
   }
 }
@@ -510,29 +537,29 @@ function cast() {
   const k = SKILLS[skill.kind], r = startSkill(skill, player, eye(), world.solids);
   if (r === 'cd') { sfx.no(); toast(`${k.name} ${Math.ceil(skill.cd)}초 뒤에 쓸 수 있어요`); }
   else if (r === 'far') { sfx.no(); toast('와이어를 걸 곳이 없어요. 26m 안의 벽이나 지붕을 바라보세요'); }
-  else if (r === 'air') { sfx.no(); toast('방벽은 땅에 서 있을 때만 세울 수 있어요'); }
+  else if (r === 'air') { sfx.no(); toast('얼음 장벽은 땅에 서 있을 때만 세울 수 있어요'); }
   if (r !== 'ok') return;
   bag.using = null; rs.skill++; cut = false;
   if (skill.kind === 'wall') {
-    const b = createBarrier(player, world.solids, side * 1e6 + ++barrierId, true); barriers.push(b); sfx.wall();
-    if (mode === 'duel') net.send({ t: 'x', k: 'wall', b: { id: b.id, x: b.x, y: b.y, z: b.z, yaw: b.yaw } });
+    const b = wallSpot(player, world.solids, side * 1e6 + ++barrierId * 8); barriers.push(...createWall(b, world.solids, true)); sfx.wall();
+    if (mode === 'duel') tell({ t: 'x', k: 'wall', b });
   } else if (skill.kind === 'wire') sfx.wire(); else sfx.charge();
 }
 function stepSkills(dt) {
   if (cut && skill.kind === 'wire' && skill.phase) { toast('와이어가 끊겼어요!'); sfx.snap(); }
   if (skill.kind === 'wire' && skill.phase === 'go' && pressed.jump) cut = true;      // 점프로 줄을 놓는다
   const s = stepSkill(skill, player, dt, cut || vitals.hp <= 0); cut = false;
-  if (s.event === 'go') { if (skill.kind === 'dash') sfx.dash(); else sfx.pull(); }
+  if (s.event === 'go') { if (skill.kind === 'dash') { sfx.dash(); if (vitals.hp > 0) vitals.shield = Math.max(vitals.shield, Math.min(V.shield, vitals.shield + SKILLS.dash.shield)); } else sfx.pull(); }
   if (s.event === 'ready') sfx.pickup();
   if (skill.kind === 'dash' && skill.phase === 'go' && !skill.bumped) for (const f of foes()) {
     if (f.hp <= 0 || Math.hypot(f.x - player.x, f.z - player.z) > 1.15 || Math.abs(f.y - player.y) > 1.5) continue;
     skill.bumped = true; rs.skillHits++; sfx.bump(); marker(false, false); view.burst([f.x, f.y + 1, f.z], [0, 0.5, 0], 0xffb060, 12);
-    if (f === remote) { net.send({ t: 'x', k: 'bump', life: remote.life }); toast(remote.using ? '회복을 끊었어요!' : '돌진 명중!'); } else f.stun = Math.max(f.stun, 1.5);
+    if (f === remote) { tell({ t: 'x', k: 'bump', life: remote.life }); toast(remote.using ? '회복을 끊었어요!' : '돌진 명중!'); } else f.stun = Math.max(f.stun, 1.5);
   }
   slowed = Math.max(0, slowed - dt);
-  for (const [b, d] of wallHits) { b.hp -= d; if (mode === 'duel') net.send({ t: 'b', id: b.id, d }); }
+  for (const [b, d] of wallHits) { b.hp -= d; if (mode === 'duel') tell({ t: 'b', id: b.id, d }); }
   wallHits.clear();
-  barriers = barriers.filter((b) => { b.age += dt; if (b.hp > 0 && b.age < SKILLS.wall.time) return true; heard(b, 40, () => sfx.shatter()); if (b.hp <= 0) view.burst([b.x, b.y + 1.3, b.z], [0, 0.5, 0], 0xffd27a, 24); return false; });
+  barriers = barriers.filter((b) => { b.age += dt; if (b.hp > 0 && b.age < SKILLS.wall.time) return true; if (b.hp <= 0 || b.i === 2) heard(b, 40, () => sfx.shatter()); for (const h of [0.6, 1.5, 2.4]) view.burst([b.x, b.y + h, b.z], [0, 0.4, 0], 0xc9efff, b.hp <= 0 ? 12 : 5); return false; });
   world.solids.barriers = barriers;
   return s;
 }
@@ -549,31 +576,34 @@ function listen(dt) {
   if (r.sliding && !e.slide) heard(r, 28, () => sfx.slide());
   if (r.climbing && !e.climb) heard(r, 24, () => sfx.slide());
   if (r.w !== e.w && e.w) heard(r, 20, () => sfx.swap());
+  if (r.loading && !e.loading) heard(r, 16, () => sfx.part('out')); else if (!r.loading && e.loading && r.w === e.w) heard(r, 16, () => sfx.part('bolt'));
   if (r.wind && !e.wind) heard(r, 36, () => (r.hero === 'rush' ? sfx.charge() : r.hero === 'swift' ? sfx.wire() : null));
   if (r.go && !e.go) heard(r, 36, () => (r.hero === 'rush' ? sfx.dash() : sfx.pull()));
   if (r.using !== e.using) { e.heal = e.time = 0; }
   if (r.using) { e.time += dt; if ((e.heal -= dt) <= 0) { e.heal = 0.42; heard(r, 34, () => sfx.heal(r.using, Math.min(1, e.time / 3))); } }
-  Object.assign(e, { slide: r.sliding, climb: r.climbing, wind: r.wind, go: r.go, w: r.w, using: r.using });
+  Object.assign(e, { slide: r.sliding, climb: r.climbing, wind: r.wind, go: r.go, w: r.w, using: r.using, loading: r.loading });
 }
 
 // ── 무기 ──
-let skillRound = 0;
+let skillRound = 0, lowering = 0, shownGun = 'ar';
+const hold = { p: [0, 0, 0], r: [0, 0, 0] };                       // 장전 동작으로 움직인 총의 자리
+const jab = { t: 9, hand: 0 };                                    // 주먹을 뻗은 뒤 지난 시간과 뻗은 손
 function equipLoadout() {
   const q = loadout();
-  guns = [createGun(WEAPONS[q.primary]), createGun(WEAPONS[q.secondary])]; gun = guns[0]; gun.cd = gun.w.equip;
+  guns = [createGun(WEAPONS[q.primary]), createGun(WEAPONS[q.secondary]), createGun(WEAPONS.fist)]; gun = guns[0]; gun.cd = gun.w.equip; lowering = 0; jab.t = 9; shownGun = gun.w.id;
   Object.assign(pouch, { kind: q.throwable, ready: true, cd: 0, release: 0 });
   if (skill.kind !== hero().skill || mode !== 'duel' || roundSeen !== skillRound) { skill = createSkill(hero().skill); skillRound = roundSeen; }
-  view.setGun(gun.w.id); aim = 0; drawn = 0;
+  view.setGun(gun.w.id); aim = 0; drawn = 0; if (running()) sfx.draw();
 }
 function swapTo(i) {
   if (vitals.hp <= 0 || gun === guns[i]) return;
-  gun.reloading = 0; gun = guns[i]; gun.cd = Math.max(gun.cd, gun.w.equip);
-  drawn = 0; aim = 0; emptyLock = false; if (touchMode) mouse.aim = false;
-  view.setGun(gun.w.id); sfx.swap();
+  gun.reloading = 0; gun = guns[i]; gun.cd = Math.max(gun.cd, HOLSTER + gun.w.equip); lowering = HOLSTER; jab.t = 9;     // 들고 있던 것을 먼저 내린다
+  aim = 0; emptyLock = false; if (touchMode) mouse.aim = false;
+  sfx.holster();
 }
 function reload() {
   if (vitals.hp <= 0 || bag.using) return;
-  if (startReload(gun)) { if (gun.w.shell) sfx.shell(); else sfx.reload(gun.w.reload); }
+  if (startReload(gun) && gun.w.shell) sfx.part('lid');
   else if (gun.reserve === 0 && gun.ammo < gun.w.mag) { sfx.no(); toast('예비 탄약이 없어요. 탄약 상자를 찾아보세요'); }
 }
 function toss() {
@@ -591,7 +621,7 @@ function stepThrowables(dt, alive) {
   if (pouch.release > 0 && (pouch.release -= dt) <= 0 && alive) {
     const p = round(eye()), a = round([player.yaw, player.pitch]);
     grenades.push(createThrown(pouch.kind, p, a[0], a[1], true)); sfx.toss();
-    if (mode === 'duel') net.send({ t: 'n', k: pouch.kind, p, a });
+    if (mode === 'duel') tell({ t: 'n', k: pouch.kind, p, a });
   }
   grenades = grenades.filter((g) => { if (!stepThrown(g, world.solids, dt)) return true; pop(g); return false; });
   zones = zones.filter((z) => (z.age += dt) < THROWS[z.kind].time);
@@ -605,26 +635,29 @@ function stepThrowables(dt, alive) {
       else if (tickFire) hurtBy(THROWS.fire.dps * 0.25, [z.x, z.y, z.z], z.mine);
     }
     for (const t of targets) if (t.hp > 0 && inZone(z, t.x, t.y, t.z, world.solids)) {
-      if (z.kind === 'tear') t.stun = Math.max(t.stun, 0.5); else if (tickFire) wound(t, THROWS.fire.dps * 0.25, false, [t.x, t.y + 1.2, t.z]);
+      if (z.kind === 'tear') t.stun = Math.max(t.stun, 0.5); else if (tickFire) wound(t, THROWS.fire.dps * 0.25, 'torso', [t.x, t.y + 1.2, t.z]);
     }
   }
   gas += ((inGas ? 1 : 0) - gas) * (1 - Math.exp(-(inGas ? 5 : 1.2) * dt));
   blind = Math.max(0, blind - dt);
 }
-function hurtBy(amount, from, mine, by = '투척 장비') {
-  const before = vitals.hp + vitals.shield;
-  takeHit(amount, from);
+function hurtBy(amount, from, mine, by = '투척 장비', parts = 0) {
+  const before = vitals.hp + vitals.shield, hp = vitals.hp, was = { ...inj };
+  takeHit(amount, from); injure(inj, parts, vitals.hp > 0 ? hp - vitals.hp : 0);
+  if (inj.leg > 0 && !was.leg) toast('다리를 다쳐 느려졌어요'); else if (inj.arm > 0 && !was.arm) toast('팔을 다쳐 조준이 흔들려요');
   const lost = before - vitals.hp - vitals.shield;
   if (mine || lost <= 0) return;
   rs.taken += lost; rs.by = by;
-  if (mode === 'duel' && by === '투척 장비') net.send({ t: 'd', d: lost });
+  if (mode === 'duel' && by === '투척 장비') tell({ t: 'd', d: lost });
 }
 function pop(g) {
+  bot?.pop(g);
   const k = THROWS[g.kind];
   if (hasZone(g.kind)) { const z = createZone(g, world.solids); zones.push(z); if (g.kind === 'fire') { sfx.burn(); view.explode(g.p, 1.6, 0xff8a3a); } else sfx.gas(); return; }
   if (g.kind === 'frag') {
     sfx.boom(); view.explode(g.p, 3.2, 0xffc45e);
-    for (const t of targets) { const d = t.hp > 0 && blastDamage(g.p, t, world.solids); if (d) wound(t, d, false, [t.x, t.y + 1.4, t.z]); }
+    for (const t of targets) { const d = t.hp > 0 && blastDamage(g.p, t, world.solids); if (d) wound(t, d, 'torso', [t.x, t.y + 1.4, t.z]); }
+    if (g.mine) for (const b of barriers) { const d = blastIce(g.p, b); if (d) wallHits.set(b, (wallHits.get(b) || 0) + d); }
     const mine = blastDamage(g.p, player, world.solids) * (g.mine ? 0.5 : 1);        // 내 수류탄에는 절반만 다친다
     if (mine && (mode !== 'duel' || entered)) hurtBy(mine, g.p, g.mine);
     return;
@@ -637,54 +670,62 @@ function pop(g) {
 
 // ── 한 틱 ──
 function fire() {
-  const w = gun.w, aiming = aim > 0.6, spread = spreadOf(gun, player, aiming), origin = eye();
+  const w = gun.w, aiming = aim > 0.6, spread = spreadOf(gun, player, aiming, inj.arm > 0 ? 1 : 0), origin = eye();
   stats.shots++; rs.shots++; sfx.shot(w.sound); sinceShot = 0;
   const shot = { hit: false, head: false };
   const dirs = Array.from({ length: w.pellets }, () => scatter(player.yaw, player.pitch, spread));
   if (bulletMode() === 'projectile') {
     for (const d of dirs) bullets.push({ w, p: [...origin], v: d.map((v) => v * w.speed), dist: 0, mine: true, shot });
-    if (mode === 'duel') net.send({ t: 'f', w: w.id, p: 1, d: dirs.map(round) });
+    if (mode === 'duel') tell({ t: 'f', w: w.id, p: 1, d: dirs.map(round) });
   } else {
     const rs = dirs.map((d) => trace(origin, d, foes(), world.solids));
     for (const r of rs) { view.tracer(r.point); land(w, r, shot); }
-    if (mode === 'duel') net.send({ t: 'f', w: w.id, d: rs.map((r) => round(r.point)) });
+    if (mode === 'duel') tell({ t: 'f', w: w.id, d: rs.map((r) => round(r.point)) });
   }
   gun.bloom = Math.min(w.bloomMax, gun.bloom + w.bloom);
-  const k = recoilOf(gun, aiming);
+  const k = recoilOf(gun, aiming); if (inj.arm > 0) { k.up *= INJURY.arm.kick; k.side *= INJURY.arm.kick; }
   player.pitch = Math.min(1.55, player.pitch + k.up); player.yaw += k.side;
   recoil += k.up * 0.6; kick = 1;
   view.flash.visible = true; view.flash.rotation.z = Math.random() * 3; view.flash.scale.setScalar((0.6 + Math.random() * 0.6) * (1 - 0.6 * aim));
 }
+function strike() {
+  const w = gun.w, r = punch(eye(), player.yaw, player.pitch, w.reach, foes(), world.solids);
+  if (r.barrier) { wallHits.set(r.barrier, (wallHits.get(r.barrier) || 0) + w.body); view.burst(r.point, r.normal, 0xc9efff, 5); sfx.punch(); return; }
+  if (r.target) { sfx.punch(); land(w, r, { hit: false, head: false }); if (r.target !== remote) r.target.stun = Math.max(r.target.stun, 0.6); }
+  else if (r.wall) { sfx.punch(); view.burst(r.point, r.normal, 0xd9c9a8, 3); }
+}
 // 총알 하나가 닿았다. 산탄처럼 여러 발이 한꺼번에 맞으면 틱 끝에서 합쳐서 처리한다.
 function land(w, r, shot) {
-  if (r.barrier) { view.burst(r.point, r.normal, 0xffd27a, 3); wallHits.set(r.barrier, (wallHits.get(r.barrier) || 0) + damageAt(w, false, r.dist)); return; }
+  if (r.barrier) { view.burst(r.point, r.normal, 0xc9efff, 3); wallHits.set(r.barrier, (wallHits.get(r.barrier) || 0) + damageAt(w, 'torso', r.dist)); return; }
   if (r.wall) { view.mark(r.point, r.normal); view.burst(r.point, r.normal, 0xffe0a0, w.pellets > 1 ? 2 : 4); }
   if (!r.target) return;
   const head = r.part === 'head';
   if (!shot.hit) { shot.hit = true; stats.hits++; rs.hits++; }
   if (head && !shot.head) { shot.head = true; stats.heads++; rs.heads++; }
-  const h = landed.get(r.target) || { dmg: 0, head: false, point: r.point, dir: r.dir };
-  h.dmg += damageAt(w, head, r.dist); h.head ||= head; landed.set(r.target, h);
+  const h = landed.get(r.target) || { dmg: 0, by: { head: 0, torso: 0, arm: 0, leg: 0 }, point: r.point, dir: r.dir }, d = damageAt(w, r.part, r.dist);
+  h.dmg += d; h.by[r.part] += d; landed.set(r.target, h);
 }
-function wound(target, dmg, head, point, dir = [0, 0, 0]) {
+// part: 가장 크게 다친 부위. parts: 부상을 입힐 만큼 맞은 부위(팔 1, 다리 2)
+function wound(target, dmg, part, point, dir = [0, 0, 0], parts = 0) {
+  const head = part === 'head';
   if (target === remote && remote.protect > 0) return;
   // 대결에서는 맞은 쪽 컴퓨터가 체력을 계산하고, 여기서는 표시만 한다.
   const result = target === remote ? { toShield: remote.shield, down: false, broke: remote.shield > 0 && remote.shield <= dmg } : damage(target, dmg);
   if (!result) return;
-  if (target === remote) net.send({ t: 'h', d: dmg, life: remote.life, w: gun.w.id });
+  if (target === remote) tell({ t: 'h', d: dmg, life: remote.life, w: gun.w.id, p: parts });
   target.flash = 0.09;
   if (target === remote || target.spot.armed) vitals.calm = 0;                 // 공격하는 것도 교전으로 친다
   view.burst(point, dir.map((v) => -v * 0.5), result.toShield ? 0x5fd0ff : head ? 0xffc23d : 0xffffff, 6);
   const { down } = result;
   if (down) { stats.downs++; if (challenge.left > 0) challenge.downs++; sfx.down(); } else if (result.broke) sfx.shieldBreak(); else if (head) sfx.head(); else sfx.hit();
-  marker(down, head); number(Math.round(dmg), head, point, result.toShield > 0);
+  marker(down, head); number(Math.round(dmg), head, point, result.toShield > 0, { arm: '팔', leg: '다리' }[part]);
 }
 function marker(down, head) { hitTimer = down ? 0.28 : 0.13; $('hit').className = down ? 'down' : head ? 'head' : ''; }
 const nums = $('numbers');
-function number(dmg, head, point, shield) {
+function number(dmg, head, point, shield, label = '') {
   const v = view.camera.position.clone().fromArray(point).project(view.camera);
   const el = document.createElement('b');
-  el.textContent = dmg; el.className = `${head ? 'head' : ''} ${shield ? 'shield' : ''}`;
+  el.textContent = dmg; if (label) { const t = document.createElement('small'); t.textContent = ` ${label}`; el.append(t); } el.className = `${head ? 'head' : ''} ${shield ? 'shield' : ''}`;
   el.style.left = `${(v.x + 1) * 50 + 1.5 + Math.random() * 2}%`;
   el.style.top = `${(1 - v.y) * 50 - 3 - Math.random() * 3}%`;
   nums.append(el); setTimeout(() => el.remove(), 600);
@@ -694,11 +735,12 @@ function tick(dt) {
   prev.x = player.x; prev.y = eyeY(player); prev.z = player.z;
   if (mode === 'duel') { runMatch(dt); listen(dt); }
   if (stepVitals(vitals, dt, mode !== 'duel')) respawn();
+  sim += dt; bot?.step(dt); stepInjury(inj, dt);
   const alive = vitals.hp > 0, still = frozen();
   if (alive && mouse.fire && freshShot > 0 && bag.using) bag.using = null;     // 쏘면 아이템 사용이 취소된다
   const on = (k) => (alive && held.has(k) ? 1 : 0);
   sinceShot += dt;
-  const aiming = alive && mouse.aim && gun.reloading === 0 && !bag.using && pouch.release <= 0;
+  const aiming = alive && mouse.aim && !gun.w.melee && gun.reloading === 0 && !bag.using && pouch.release <= 0;
   touching = Math.max(0, touching - dt); assistSlow = 1;
   if (alive && touchMode && settings.assist) {
     const a = aimAssist(eye(), player.yaw, player.pitch, foes(), world.solids, zones, dt);
@@ -715,7 +757,7 @@ function tick(dt) {
   if (touchLow && !player.sliding && player.slideCd > 0.6) touchLow = false;       // 터치 슬라이딩은 끝나면 저절로 일어선다
   stepPlayer(player, {
     fwd, side: sideways,
-    scale: gun.w.move * (1 - 0.35 * gas) * cast.scale * (slowed > 0 ? SLOWED : 1), force: cast.force,
+    scale: gun.w.move * (1 - 0.35 * gas) * cast.scale * (slowed > 0 ? SLOWED : 1) * (inj.leg > 0 ? INJURY.leg.slow : 1), auto: touchMode, noSlide: inj.leg > 0, force: cast.force, rope: cast.rope,
     jump: alive && pressed.jump, low: !alive || held.has('low') || touchLow, lowPress: alive && pressed.low, aim: aiming || !!bag.using,
   }, world.solids, dt);
   pressed.jump = pressed.low = false;
@@ -741,28 +783,35 @@ function tick(dt) {
   freshShot = Math.max(0, freshShot - dt);
   const canFire = alive && !still && !(skill.phase && skill.kind !== 'wire') && !emptyLock && pouch.release <= 0 && !bag.using && climb < 0.5;
   // 터치에서는 버튼을 누르고 있으면 단발 총도 간격에 맞춰 계속 나간다.
+  const loadedTo = gun.reloading > 0 ? 1 - gun.reloading / gun.w.reload : 0;
   const ev = stepGun(gun, canFire && mouse.fire, dt, canFire && (freshShot > 0 || (touchMode && mouse.fire)));
-  if (ev === 'shot') { freshShot = 0; fire(); }
-  if (ev === 'shell') sfx.shell();
+  if (ev === 'shot') { freshShot = 0; if (gun.w.melee) { Object.assign(jab, { t: 0, hand: 1 - jab.hand }); sinceShot = 0; sfx.whoosh(); if (mode === 'duel') tell({ t: 'f', w: 'fist', d: [] }); } else fire(); }
+  if (jab.t < 5) { const before = jab.t; jab.t += dt; if (alive && gun.w.melee && before < gun.w.windup && jab.t >= gun.w.windup) strike(); }
+  if (gun.reloading > 0) { const k = 1 - gun.reloading / gun.w.reload; for (const [t, kind] of reloadSounds(gun.w.id)) if (loadedTo < t && k >= t) sfx.part(kind); }
+  if (ev === 'shell' || (ev === 'reloaded' && gun.w.shell)) sfx.shell();
+  if (ev === 'reloaded' && gun.w.shell) { pumped = 0; gun.cd = Math.max(gun.cd, 0.3); sfx.part('bolt'); }
   if (ev === 'empty') { emptyLock = true; freshShot = 0; sfx.empty(); reload(); }
   bullets = bullets.filter((b) => {
     const r = stepBullet(b, b.mine ? foes() : [], world.solids, dt);
     if (r && b.mine) land(b.w, r, b.shot); else if (r?.wall) view.burst(r.point, r.normal, 0xffe0a0, 2);
     return !r;
   });
-  for (const [t, h] of landed) wound(t, Math.round(h.dmg), h.head, h.point, h.dir);
+  for (const [t, h] of landed) {
+    const main = Object.keys(h.by).reduce((a, b) => (h.by[b] > h.by[a] ? b : a)); rs.parts[main]++;
+    wound(t, Math.round(h.dmg), main, h.point, h.dir, (h.by.arm > h.dmg * 0.35 ? PART.arm : 0) | (h.by.leg > h.dmg * 0.35 ? PART.leg : 0));
+  }
   landed.clear();
   stepThrowables(dt, alive);
   const done = stepBag(bag, vitals, dt);
   if (bag.using && (healTick -= dt) <= 0) { healTick = 0.42; sfx.heal(bag.using, 1 - bag.left / ITEMS[bag.using].time); } else if (!bag.using) healTick = 0;
-  if (done) { rs.healed += ITEMS[done].amount; sfx.healed(); toast(done === 'cell' ? `보호막 +${ITEMS.cell.amount}` : `체력 +${ITEMS.bandage.amount}`); }
+  if (done) { rs.healed += ITEMS[done].amount; if (done === 'bandage') inj = createInjury(); sfx.healed(); toast(done === 'cell' ? `보호막 +${ITEMS.cell.amount}` : `체력 +${ITEMS.bandage.amount}`); }
   if (world.stations) stepStations(field, world.stations, dt);
   else if ((mode !== 'duel' || isHost) && fighting()) { stepField(field, world.items, dt); if (stepCore(field, { x: 0, y: world.core, z: 0 }, M.core, M.coreAgain, dt) && mode !== 'duel') toast('중앙에 강화 셀이 나왔어요'); }
   bag.ammo = ammoFull() ? RULES.carry : 0;                     // 가득 차 있으면 탄약 상자를 줍지 않는다
   const near = alive && nearItem(field, bag, player);
   if (near && mode === 'duel' && !isHost) {
-    const now = performance.now();
-    if (now - (asked.get(near.id) ?? -1e9) > 1000) { asked.set(near.id, now); net.send({ t: 'p', id: near.id }); }
+    const now = clock();
+    if (now - (asked.get(near.id) ?? -1e9) > 1000) { asked.set(near.id, now); tell({ t: 'p', id: near.id }); }
   } else if (near) { const kind = takeItem(field, near.id); gain(kind); }
   if (challenge.left > 0) {
     challenge.left -= dt;
@@ -774,7 +823,7 @@ function tick(dt) {
     }
   }
   for (const t of targets) {
-    stepTarget(t, dt);
+    stepTarget(t, dt); if (t.hp > 0) t.yaw = Math.atan2(t.x - player.x, t.z - player.z);
     if (!alive || !settings.armed || vitals.protect > 0) { t.aim = 0; continue; }
     const s = stepReturnFire(t, player, world.solids, dt);
     if (!s || smokeBlocks(zones, s.from, eye())) continue;
@@ -788,7 +837,7 @@ function draw(alpha, dt, time) {
   const cam = view.camera, lerp = (a, b) => a + (b - a) * alpha;
   if (started) {
     cam.position.set(lerp(prev.x, player.x), lerp(prev.y, eyeY(player)), lerp(prev.z, player.z));
-    cam.rotation.set(player.pitch, player.yaw, vitals.hp <= 0 ? Math.min(0.5, vitals.dead * 2) : player.sliding ? 0.035 : 0);
+    cam.rotation.set(player.pitch, player.yaw, vitals.hp <= 0 ? Math.min(0.5, vitals.dead * 2) : player.sliding ? 0.035 : climb * Math.sin(sim * 11) * 0.02);
   } else {
     const a = time * 0.06 + 0.6;
     const [r, h] = world.orbit; cam.position.set(Math.sin(a) * r * 0.8, h, Math.cos(a) * r); cam.lookAt(0, 1, 0);
@@ -801,29 +850,30 @@ function draw(alpha, dt, time) {
   const busy = bag.using || pouch.release > 0 ? 1 : 0; lowered += (busy - lowered) * (1 - Math.exp(-12 * dt));
   // 총을 든 손. 꺼내기(아래에서 휘둘러 올린 뒤 노리쇠를 당김), 달리기, 벽 타기, 장전, 착지를 겹쳐서 움직인다.
   const g = view.gun, hip = 1 - aim, u = g.userData, pulse = (t, a, b) => (t > a && t < b ? Math.sin(((t - a) / (b - a)) * Math.PI) : 0);
-  if (running()) drawn += dt / (gun.w.equip * 1.35 + 0.12);
+  // 총 바꾸기: 들고 있던 총을 내려 넣은 다음, 새 총을 허리나 등 쪽에서 꺼내 들어 올린다
+  if (running()) { if (lowering > 0) lowering = Math.max(0, lowering - dt); else { if (shownGun !== gun.w.id) { shownGun = gun.w.id; view.setGun(shownGun); drawn = 0; sfx.draw(); } drawn += dt / (gun.w.equip + 0.1); } }
   dip *= Math.exp(-9 * dt);
-  const e = Math.min(1, drawn), down = (1 - Math.min(1, e / 0.62)) ** 3, sway = Math.sin(Math.min(1, e / 0.75) * Math.PI) * 0.12;
-  const load = gun.reloading > 0 ? 1 - gun.reloading / gun.w.reload : 0, rl = gun.w.shell ? (load ? 0.45 : 0) : Math.min(1, load * 6, (1 - load) * 6) * (load ? 1 : 0);
-  tilt += (rl - tilt) * (1 - Math.exp(-14 * dt));
-  const rack = Math.max(pulse(e, 0.55, 0.9), gun.w.shell ? 0 : pulse(load, 0.8, 0.95)), step = Math.sin(bob * (1 + sprint * 0.15));
-  g.position.set(0.2 * hip + Math.cos(bob) * (0.008 + sprint * 0.02) * hip - sprint * 0.05, -0.19 * hip - u.sightY * 0.8 * aim + Math.abs(step) * (0.01 + sprint * 0.018) * hip - tilt * 0.05 - Math.max(lowered, climb, down) * 0.34 - sprint * 0.035 - dip * 0.05, -0.46 + 0.08 * aim + kick * 0.045 + rack * 0.012);
-  g.rotation.set(kick * 0.05 * hip + tilt * 0.4 - down * 1.1 + sway - sprint * 0.18 + rack * 0.05 - dip * 0.06, 0.03 * hip + down * 0.7 + sprint * 0.62, tilt * 0.45 + down * 0.5 - rack * 0.16 + (player.sliding ? 0.25 * hip : 0));
-  u.mag.position.y = u.mag.userData.y - (gun.w.shell ? 0 : pulse(load, 0.1, 0.65)) * 0.32;
+  const stow = lowering > 0 ? 1 - lowering / HOLSTER : 0, e = Math.min(1, drawn), rise = Math.min(1, e / 0.68), down = lowering > 0 ? stow * stow : 1 - rise * rise * (3 - 2 * rise), sway = Math.sin(Math.min(1, e / 0.75) * Math.PI) * 0.12;
+  const load = gun.reloading > 0 ? 1 - gun.reloading / gun.w.reload : 0, pose = lowering > 0 ? null : reloadPose(gun.w.id, load, u.spots);
+  // 장전: 무기마다 정해 둔 동작(reload.js)을 부드럽게 따라간다
+  pumped = Math.min(1, pumped + dt / 0.32);
+  for (let i = 0; i < 3; i++) { const k = 1 - Math.exp(-26 * dt); hold.p[i] += ((pose ? pose.p[i] : 0) - hold.p[i]) * k; hold.r[i] += ((pose ? pose.r[i] : 0) - hold.r[i]) * k; }
+  const rack = Math.max(pulse(e, 0.55, 0.9), pumped < 1 ? pulse(pumped, 0.1, 0.95) : 0), step = Math.sin(bob * (1 + sprint * 0.15));
+  g.position.set(0.2 * hip + Math.cos(bob) * (0.008 + sprint * 0.02) * hip - sprint * 0.05, -0.19 * hip - u.sightY * 0.8 * aim + Math.abs(step) * (0.01 + sprint * 0.018) * hip - Math.max(lowered, climb, down) * 0.34 - sprint * 0.035 - dip * 0.05, -0.46 + 0.08 * aim + kick * 0.045 + rack * 0.012 + down * (u.small ? 0.05 : 0.16));
+  g.rotation.set(kick * 0.05 * hip - down * 1.1 + sway - sprint * 0.18 + rack * 0.05 - dip * 0.06, 0.03 * hip + down * 0.7 + sprint * 0.62, down * 0.5 - rack * 0.16 + (player.sliding ? 0.25 * hip : 0));
+  if (u.arms) u.arms.forEach((a, i) => { const k = jab.hand === i && jab.t < 0.42 ? Math.sin(Math.min(1, jab.t < gun.w.windup ? (jab.t / gun.w.windup) * 0.5 : 0.5 + (jab.t - gun.w.windup) / 0.58) * Math.PI) : 0; a.position.set((i ? 1 : -1) * k * 0.09, k * 0.05 + Math.sin(bob + i * 3) * 0.004, -k * 0.34); a.rotation.set(k * 0.35, (i ? -1 : 1) * k * 0.3, 0); });
+  g.position.x += hold.p[0]; g.position.y += hold.p[1]; g.position.z += hold.p[2]; g.rotation.x += hold.r[0]; g.rotation.y += hold.r[1]; g.rotation.z += hold.r[2];
+  applyReload(g, pose);
   const back = Math.max(rack, gun.w.pellets > 1 && gun.cd > 0 && e >= 1 ? pulse(1 - gun.cd / gun.w.interval, 0.25, 0.7) : 0, kick * 0.6);
-  u.bolt.position.z = u.bolt.userData.z + back * (gun.w.pellets > 1 ? 0.09 : 0.045);
+  u.bolt.position.z = u.bolt.userData.z + Math.max(back, pose ? pose.bolt : 0) * (gun.w.pellets > 1 ? 0.09 : 0.045);
+  if (u.left && gun.w.shell && !pose) { u.left.m.position.z += back * 0.09; }
   if (e > 0.62 && !racked) { racked = true; if (running()) sfx.shell(); } else if (e < 0.5) racked = false;
 
   targets.forEach((t, i) => {
     const d = dummies[i];
-    d.g.position.set(t.x, t.y, t.z);
-    d.g.rotation.y = Math.atan2(player.x - t.x, player.z - t.z);
-    const fall = t.hp <= 0 ? Math.min(1, t.down * 5) * Math.min(1, (1.8 - t.down) * 5) : 0;
-    d.pivot.rotation.x = -fall * 1.45 - (t.flash > 0 ? 0.08 : 0);
-    d.cloth.emissive.setHex(t.flash > 0 ? 0x884433 : 0);
-    d.head.emissive.setHex(t.flash > 0 ? 0x662211 : 0);
+    d.update(t, dt);
   });
-  if (avatar) avatar.update(remote, dt);
+  if (avatar) avatar.update(remote, bot && !running() ? 0 : dt);
   const live = new Set(field.list.map((q) => q.id));
   for (const [id, v] of itemViews) if (!live.has(id)) { v.g.removeFromParent(); itemViews.delete(id); }
   for (const q of field.list) {
@@ -834,6 +884,7 @@ function draw(alpha, dt, time) {
   const hand = started && skill.anchor && vitals.hp > 0 ? view.handPoint() : null;
   view.setWire(0, hand, skill.anchor); view.setWire(1, mode === 'duel' && remote.anchor && remote.hp > 0 ? [remote.x, remote.y + remote.h - 0.5, remote.z] : null, remote.anchor);
   view.showBarriers(barriers, time); view.setZone(mode === 'duel' && match.ph === 'fight' && match.el > M.hold - 15 ? zoneRadius(match.el, world.reach) : null, time);
+  view.showClimb(running() && player.climbing, player.mantling, sim, dt);
   view.showBullets(bullets); view.showThrown(grenades, zones, time);
   if (running()) view.stepFx(dt);
   hud(dt);
@@ -845,7 +896,7 @@ const text = (id, v) => { const e = $(id); if (e.textContent !== v) e.textConten
 function hud(dt) {
   if (mode === 'duel') {
     text('mine', String(match.score[side])); text('theirs', String(match.score[1 - side])); drawRound();
-    text('ping', remote.ready ? `지연 ${ping}ms` : '상대가 아직 입장하지 않았어요');
+    text('ping', bot ? `AI ${LEVELS[bot.level].name}` : remote.ready ? `지연 ${ping}ms` : '상대가 아직 입장하지 않았어요');
   }
   $('challenge').hidden = !(challenge.left > 0);
   if (challenge.left > 0) text('challenge', `${Math.ceil(challenge.left)}초 · ${challenge.downs}개`);
@@ -857,6 +908,7 @@ function hud(dt) {
   for (const k of ['cell', 'bandage']) { text(`${k}-n`, String(bag[k])); $(`${k}-slot`).classList.toggle('none', !bag[k]); }
   $('using').hidden = !bag.using;
   if (bag.using) { text('using-name', `${ITEMS[bag.using].name} 사용 중`); $('using-bar').style.width = `${(1 - bag.left / ITEMS[bag.using].time) * 100}%`; }
+  const showInj = running() || mode !== 'duel'; $('inj-leg').hidden = !(showInj && inj.leg > 0); $('inj-arm').hidden = !(showInj && inj.arm > 0); if (inj.leg > 0) text('inj-leg', `다리 부상 ${inj.leg.toFixed(1)}초`); if (inj.arm > 0) text('inj-arm', `팔 부상 ${inj.arm.toFixed(1)}초`);
   toastTimer = Math.max(0, toastTimer - dt); $('toast').style.opacity = Math.min(1, toastTimer * 3);
   hurt = Math.max(0, hurt - dt * 1.6);
   $('hurt').style.opacity = Math.max(hurt * 0.8, vitals.hp > 0 && vitals.hp <= 35 ? 0.35 : 0);
@@ -866,7 +918,7 @@ function hud(dt) {
   $('dead').hidden = vitals.hp > 0 || mode === 'duel';
   if (vitals.hp <= 0) text('dead-n', `${Math.max(1, Math.ceil(V.respawn - vitals.dead))}초 뒤 부활`);
   text('deaths', String(stats.deaths));
-  text('ammo', gun.reloading > 0 && !gun.w.shell ? '--' : String(gun.ammo)); text('reserve', `/ ${gun.reserve}`); text('gun-name', gun.w.name);
+  text('ammo', gun.w.melee ? '∞' : gun.reloading > 0 && !gun.w.shell ? '--' : String(gun.ammo)); text('reserve', gun.w.melee ? '' : `/ ${gun.reserve}`); text('gun-name', gun.w.name);
   const left = pouch.ready ? '1' : pouch.cd > 0 ? `${Math.ceil(pouch.cd)}초` : '0';
   text('throw-n', `${THROWS[pouch.kind].name} ${left}`); text('t-throw', left); $('t-run').classList.toggle('on', settings.run); $('dead-loads').hidden = !picking() || !playing; $('t-again').hidden = !(mode === 'duel' && match.ph === 'over' && playing);
   const sk = SKILLS[skill.kind], wait = skill.cd > 0 ? `${Math.ceil(skill.cd)}` : ''; text('skill-n', wait || '준비'); text('skill-name', sk.name); $('skill-slot').classList.toggle('none', !!wait); text('t-skill', wait ? `${wait}초` : sk.name); $('t-skill').parentElement.classList.toggle('none', !!wait); text('t-cell', String(bag.cell)); text('t-bandage', String(bag.bandage));
@@ -880,19 +932,20 @@ function hud(dt) {
   text('heads', String(stats.heads));
   hitTimer = Math.max(0, hitTimer - dt);
   $('hit').style.opacity = hitTimer > 0 ? 1 : 0;
-  const gap = 4 + spreadOf(gun, player, aim > 0.6) * innerHeight * 0.55;
+  const gap = 4 + spreadOf(gun, player, aim > 0.6, inj.arm > 0 ? 1 : 0) * innerHeight * 0.55;
   $('cross').style.setProperty('--gap', `${gap.toFixed(1)}px`);
+  $('t-fist').classList.toggle('on', !!gun.w.melee);
   const tube = gun.w.pellets > 1;
   $('cross').style.opacity = aim > 0.6 && !tube ? 0 : 1;
   $('dot').style.opacity = aim > 0.6 && !tube ? 1 : 0;
 }
 
 // 라운드 상태, 준비 화면, 라운드 요약
-const clock = (s) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`;
+const mmss = (s) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`;
 function drawRound() {
   const p = match.ph, big = $('banner'), left = M.hold - match.el, r = zoneRadius(match.el, world.reach), out = p === 'fight' && Math.hypot(player.x, player.z) > r;
   const no = match.score[0] + match.score[1] + ((p === 'end' || p === 'over') && match.winner >= 0 ? 0 : 1);      // 무승부는 같은 라운드를 다시 한다
-  text('round', p === 'wait' ? '상대를 기다리는 중' : p === 'fight' ? `라운드 ${no}, ${clock(match.el)}${left > 0 && left < 15 ? `, ${Math.ceil(left)}초 뒤 구역 축소` : left <= 0 ? ', 구역이 좁아지는 중' : ''}` : `라운드 ${no}`);
+  text('round', p === 'wait' ? '상대를 기다리는 중' : p === 'fight' ? `라운드 ${no}, ${mmss(match.el)}${left > 0 && left < 15 ? `, ${Math.ceil(left)}초 뒤 구역 축소` : left <= 0 ? ', 구역이 좁아지는 중' : ''}` : `라운드 ${no}`);
   $('outside').hidden = !out || vitals.hp <= 0;
   big.hidden = !(p === 'prep' || p === 'end' || p === 'over'); document.body.classList.toggle('resting', !big.hidden); if (big.hidden) return;
   const won = match.winner === side, foe = HEROES[remote.hero];
@@ -901,9 +954,9 @@ function drawRound() {
   text('banner-sub', p === 'prep' ? `${Math.ceil(match.t)}초 뒤 시작해요. 상대는 ${foe.name}, ${foe.kind}이에요. 무장을 고르세요.` : p === 'over' ? (again ? '상대의 답을 기다리는 중이에요.' : touchMode ? `${match.score[side]} 대 ${match.score[1 - side]}` : `${match.score[side]} 대 ${match.score[1 - side]}. Enter를 누르면 다시 해요.`) : why());
   $('sum').hidden = p === 'prep' || !report;
   if (p === 'prep' || !report) return;
-  const [taken, shots, hits, heads, healed, used, skillHits] = report.v, pct = (a, b) => (b ? `${Math.round((a / b) * 100)}%` : '-');
-  const tell = (kind, n, k) => (kind === 'dash' ? `돌진 ${n}번, 명중 ${k}번` : kind === 'wall' ? `방벽 ${n}번, 막은 피해 ${Math.round(k)}` : `와이어 ${n}번`);
-  const rows = [['준 피해', Math.round(taken), Math.round(rs.taken)], ['명중률', pct(rs.hits, rs.shots), pct(hits, shots)], ['머리 명중', rs.heads, heads], ['회복', rs.healed, healed], ['스킬', tell(skill.kind, rs.skill, rs.skillHits), tell(foe.skill, used, skillHits)]];
+  const [taken, shots, hits, heads, healed, used, skillHits, , torso, arm, leg] = report.v, where = (h, t, a, l) => [['머리', h], ['몸통', t], ['팔', a], ['다리', l]].filter((q) => q[1]).map((q) => q.join(' ')).join(', ') || '-', pct = (a, b) => (b ? `${Math.round((a / b) * 100)}%` : '-');
+  const tell = (kind, n, k) => (kind === 'dash' ? `돌진 ${n}번, 명중 ${k}번` : kind === 'wall' ? `얼음 장벽 ${n}번, 막은 피해 ${Math.round(k)}` : `와이어 ${n}번`);
+  const rows = [['준 피해', Math.round(taken), Math.round(rs.taken)], ['명중률', pct(rs.hits, rs.shots), pct(hits, shots)], ['맞힌 곳', where(rs.parts.head, rs.parts.torso, rs.parts.arm, rs.parts.leg), where(heads, torso, arm, leg)], ['회복', rs.healed, healed], ['스킬', tell(skill.kind, rs.skill, rs.skillHits), tell(foe.skill, used, skillHits)]];
   const key = JSON.stringify(rows); if (key === shownSum) return; shownSum = key;
   $('sum').replaceChildren(...[['', '나', '상대'], ...rows].flatMap((row, i) => row.map((v, j) => { const c = document.createElement(i && j ? 'b' : 'span'); c.textContent = v; return c; })));
 }
@@ -942,9 +995,9 @@ function adapt(dt) {
   seen = slow = 0;
 }
 // 대결 중에는 메뉴를 열어도 멈추지 않는다.
-const running = () => playing || (mode === 'duel' && entered);
+const running = () => playing || (mode === 'duel' && entered && !bot);
 function advance(dt) {
-  if (mode === 'duel') moveRemote(remote, performance.now(), dt);
+  if (mode === 'duel') moveRemote(remote, clock(), bot && !running() ? 0 : dt);
   if (running()) { acc += dt; while (acc >= DT) { tick(DT); acc -= DT; } }
   sync(dt);
 }
@@ -957,7 +1010,7 @@ applyQuality(); setMode('arena'); drawLoadout(); drawMaps(); drawKeys();
 if (local) window.__duel = { cast, rematch, get match() { return match; }, get skill() { return skill; }, get barriers() { return barriers; }, get report() { return report; }, get rs() { return rs; }, swapTo, toss, equipLoadout, loadout, settings, get mapId() { return mapId; }, get gun() { return gun; }, get zones() { return zones; }, get blind() { return blind; }, player, vitals, bag, field, stats, held, mouse, get remote() { return remote; }, get mode() { return mode; } };
 if (location.hash === '#test') {
   // 자동 점검용: 그리기 반복을 멈추고 시간을 직접 넘긴다.
-  window.__duel = { cast, get match() { return match; }, get skill() { return skill; }, get barriers() { return barriers; }, setMode, drawRound, set remote(r) { remote = r; }, get remote() { return remote; }, set report(r) { report = r; }, get rs() { return rs; }, get avatar() { return avatar; }, get targets() { return targets; }, get gun() { return gun; }, get zones() { return zones; }, get bullets() { return bullets; }, get blind() { return blind; }, pouch, touch, swapTo, toss, equipLoadout, loadout, press, lift, player, stats, vitals, bag, field, takeHit, use, settings, held, mouse, pressed, P, view,
+  window.__duel = { startBot, get bot() { return bot; }, get inj() { return inj; }, frames(sec, draws = 1) { started = entered = playing = true; document.body.classList.add('playing'); const n = Math.round(sec * 60); for (let i = 0; i < n; i++) { advance(1 / 60); if (n - i <= draws) draw(1, 1 / 60, sim); } }, cast, get match() { return match; }, get skill() { return skill; }, get barriers() { return barriers; }, setMode, drawRound, set remote(r) { remote = r; }, get remote() { return remote; }, set report(r) { report = r; }, get rs() { return rs; }, get avatar() { return avatar; }, get targets() { return targets; }, get gun() { return gun; }, get zones() { return zones; }, get bullets() { return bullets; }, get blind() { return blind; }, pouch, touch, swapTo, toss, equipLoadout, loadout, press, lift, player, stats, vitals, bag, field, takeHit, use, settings, held, mouse, pressed, P, view,
     run(sec, click) { if (click) freshShot = 0.15; started = playing = true; document.body.classList.add('playing'); for (let i = 0; i < sec / DT; i++) tick(DT); draw(1, 1 / 60, 0); },
     menu() { draw(1, 0, 0); } };
 } else requestAnimationFrame(frame);

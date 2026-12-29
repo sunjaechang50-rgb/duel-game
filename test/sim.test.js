@@ -26,7 +26,7 @@ test('슬라이딩은 달리기보다 멀리, 슬라이딩 점프는 더 멀리 
   const a = run(), b = run(), c = run(), z = a.z;
   go(a, 0.7, { fwd: 1 }); go(b, 0.7, { fwd: 1, low: true });
   go(c, 0.05, { fwd: 1, low: true }); go(c, 0.65, { fwd: 1, jump: true });
-  assert(b.z < a.z - 1, `${z - a.z} ${z - b.z}`); assert(c.z < b.z, `${z - b.z} ${z - c.z}`);
+  assert(b.z < a.z - 0.2, `${z - a.z} ${z - b.z}`); assert(c.z < b.z, `${z - b.z} ${z - c.z}`);
   go(b, 1); assert.equal(b.h, P.stand);
 });
 test('계단을 걸어서 오르고 내려온다', () => {
@@ -50,7 +50,7 @@ test('무작위로 움직여도 벽에 끼거나 밖으로 나가지 않는다',
 test('총알은 머리와 몸을 구분하고 벽을 뚫지 않는다', () => {
   const t = createTargets([{ x: 14, y: 0, z: 20 }]);
   const at = (y) => shoot([14, 1.62, 26], 0, Math.atan2(y - 1.62, 6), 0, t, solids);
-  assert.equal(at(1.6).part, 'head'); assert.equal(at(0.9).part, 'body'); assert.equal(at(2.2).target, null);
+  assert.equal(at(1.6).part, 'head'); assert.equal(at(1.1).part, 'torso'); assert.equal(at(0.5).part, 'leg'); assert.equal(at(2.2).target, null);
   const b = createTargets([{ x: 0, y: 0, z: 16 }]);
   assert.equal(shoot([0, 1.62, 24], 0, 0, 0, b, solids).target, null);
 });

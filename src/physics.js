@@ -1,19 +1,20 @@
+import { blockByIce } from './skills.js';
 // 화면과 무관한 순수 계산. 2단계에서 상대 플레이어에게도 같은 코드를 쓴다.
 export const DT = 1 / 120;
 export const P = {
   half: 0.38, stand: 1.8, low: 1.05, eyeStand: 1.62, eyeLow: 0.88,
   run: 7.5, crouch: 3.6, aim: 4.8, groundAccel: 75, airAccel: 30, friction: 60,
   gravity: 24, jump: 9, step: 0.5,
-  slideSpeed: 13, slideMin: 4.5, slideDecay: 9, slideCooldown: 0.7, maxSpeed: 14.5,
+  slideSpeed: 9, slideCap: 10, slideMin: 4.5, slideEnd: 6.6, slideDecay: 2.6, slideCooldown: 1.2, maxSpeed: 14.5,   // 슬라이딩은 달리기보다 살짝만 빠르다
   coyote: 0.1, buffer: 0.12,
-  climbSpeed: 5.4, climbTime: 0.32, mantle: 0.6, pad: 13.5,       // 벽 타기: 앞으로 밀면 잠깐 기어오르고, 끝에 거의 닿으면 마저 올라간다
+  climbSpeed: 5.4, climbTime: 0.32, mantle: 0.6, pad: 13.5, reach: 3.6,       // 벽 타기: 앞으로 밀면 잠깐 기어오르고, 끝에 거의 닿으면 마저 올라간다
 };
 
 export function createPlayer(s) {
   return { x: s.x, y: s.y, z: s.z, vx: 0, vy: 0, vz: 0, yaw: s.yaw, pitch: 0,
     h: P.stand, grounded: true, low: false, sliding: false, slideCd: 0,
     air: 0, jumpBuf: 0, eye: P.eyeStand, stepped: 0, landed: 0, jumped: false, slideStart: false,
-    climb: P.climbTime, climbing: false, wallTop: -Infinity, padded: false };
+    climb: P.climbTime, climbing: false, wallTop: -Infinity, padded: false, leapt: false, push: 0, mantling: false };
 }
 
 // edge가 붙은 벽은 보이는 높이보다 훨씬 높게 막아서 맵 밖으로 못 나간다(총알은 보이는 높이까지만 막힌다).
@@ -55,12 +56,20 @@ function moveFlat(p, solids, axis, delta) {
     p[axis] = next; p.y = top; p.stepped += rise;               // 계단 오르기
     return;
   }
-  p[axis] = limit; p.wallTop = Math.max(p.wallTop, top);
+  p[axis] = limit;
+  // 바라보는 쪽의 벽만 기어오를 수 있다
+  if ((i === 0 ? -Math.sin(p.yaw) : -Math.cos(p.yaw)) * Math.sign(delta) > 0.5) p.wallTop = Math.max(p.wallTop, top);
   p[axis === 'x' ? 'vx' : 'vz'] = 0;
 }
 
-// input: { fwd, side: -1..1, jump(누른 순간), low(누르는 중), lowPress(누른 순간), aim, force(스킬이 정한 속도 [x, y, z], y가 null이면 중력대로) }
+// input: { fwd, side: -1..1, jump(누른 순간), low(누르는 중), lowPress(누른 순간), aim, auto(벽을 보고 밀면 저절로 뛰어오름), noSlide, force(스킬이 정한 속도 [x, y, z], y가 null이면 중력대로) }
 export function stepPlayer(p, input, solids, dt = DT) {
+  // 휴대폰: 오를 수 있는 벽을 보며 잠깐 밀고 있으면 저절로 뛴다
+  const rise = p.wallTop - p.y;
+  p.push = input.auto && p.grounded && input.fwd > 0.5 && rise > P.step && rise <= P.reach ? p.push + dt : 0;
+  if (p.push > 0.09) { input = { ...input, jump: true }; p.push = 0; }
+  if (p.grounded) p.leapt = false;
+  if (input.jump || input.force || input.rope) p.leapt = true;
   p.jumped = p.slideStart = p.padded = false; p.landed = 0; p.wallTop = -Infinity;
   p.slideCd = Math.max(0, p.slideCd - dt);
   p.jumpBuf = input.jump ? P.buffer : Math.max(0, p.jumpBuf - dt);
@@ -75,17 +84,20 @@ export function stepPlayer(p, input, solids, dt = DT) {
 
   // 자세
   const speed = Math.hypot(p.vx, p.vz);
-  if (input.lowPress && p.grounded && !p.sliding && p.slideCd === 0 && speed > P.slideMin) {
+  if (input.lowPress && !input.noSlide && p.grounded && !p.sliding && p.slideCd === 0 && speed > P.slideMin) {
     const dx = wl ? wx : p.vx / speed, dz = wl ? wz : p.vz / speed;
-    const v = Math.max(speed, P.slideSpeed * scale);
+    const v = Math.min(P.slideCap, Math.max(speed, P.slideSpeed * scale));
     p.vx = dx * v; p.vz = dz * v;
     p.sliding = p.slideStart = true;
   }
   if (input.low) { p.low = true; p.h = P.low; }
   else if (p.low && !blocked(solids, p.x, p.y, p.z, P.stand)) { p.low = false; p.h = P.stand; }
-  if (p.sliding && (!p.low || !p.grounded || Math.hypot(p.vx, p.vz) < P.slideMin)) {
+  if (p.sliding && (!p.low || !p.grounded || Math.hypot(p.vx, p.vz) < P.slideEnd * scale)) {
     p.sliding = false; p.slideCd = P.slideCooldown;
   }
+
+  const rope = input.rope;
+  if (rope) { p.grounded = p.sliding = false; p.air = P.coyote; p.jumpBuf = 0; }
 
   // 수평 속도
   if (p.sliding) {
@@ -101,6 +113,14 @@ export function stepPlayer(p, input, solids, dt = DT) {
     // 공중에서는 이미 가진 속도를 깎지 않으므로 슬라이딩 점프가 멀리 나간다.
     const add = Math.min(P.airAccel * dt, Math.max(0, P.run * scale - (p.vx * wx + p.vz * wz)));
     p.vx += wx * add; p.vz += wz * add;
+  }
+  // 와이어: 가던 속도에 줄이 당기는 힘을 더한다. 팽팽한 줄은 늘어나지 않으므로 옆으로 가던 속도는 진자처럼 휘어진다
+  if (rope) {
+    const d = [rope.anchor[0] - p.x, rope.anchor[1] - p.y - 0.9, rope.anchor[2] - p.z], len = Math.hypot(...d) || 1, n = d.map((q) => q / len);
+    const toward = p.vx * n[0] + p.vy * n[1] + p.vz * n[2];
+    let add = Math.max(0, Math.min(rope.pull * dt, rope.top - toward));
+    if (len >= rope.len - 0.01 && toward + add < 0) add = -toward;
+    p.vx += n[0] * add; p.vy += n[1] * add; p.vz += n[2] * add;
   }
   const v = Math.hypot(p.vx, p.vz);
   if (v > P.maxSpeed) { p.vx *= P.maxSpeed / v; p.vz *= P.maxSpeed / v; }
@@ -136,13 +156,14 @@ export function stepPlayer(p, input, solids, dt = DT) {
   // 벽 타기와 난간 오르기
   if (p.grounded) p.climb = P.climbTime;
   const left = p.wallTop - p.y, before = p.climbing;
-  p.climbing = !force && !p.grounded && input.fwd > 0.3 && !input.aim && left > 0 && (p.vy < 3 || before) && (p.climb > 0 || left <= P.mantle);
+  p.climbing = !force && !rope && !p.grounded && input.fwd > 0.3 && !input.aim && (p.leapt || input.auto) && left > 0 && (p.vy < 3 || before) && (p.climb > 0 || left <= P.mantle);
   if (p.climbing) { p.vy = P.climbSpeed + P.gravity * dt; p.climb -= dt; p.sliding = false; }
-  else if (before && left === -Infinity) p.vy = Math.min(p.vy, 2.2);
+  p.mantling = p.climbing && left <= 0.95;
+  if (!p.climbing && before && left === -Infinity) p.vy = Math.min(p.vy, 2.2);
 
   // 수직
   const was = p.grounded;
-  p.vy -= P.gravity * dt;
+  p.vy -= P.gravity * (rope ? rope.sag : 1) * dt;
   let ny = p.y + p.vy * dt;
   p.grounded = false;
   for (const s of solids) {
@@ -158,9 +179,10 @@ export function stepPlayer(p, input, solids, dt = DT) {
     }
   }
   p.y = ny;
+  if (solids.barriers?.length) blockByIce(p, solids, { x: ox, z: oz }, P.half, (x, z) => blocked(solids, x, p.y + 0.02, z, p.h - 0.04));
   // 점프대
   if (p.grounded && solids.pads?.some((q) => Math.hypot(q.x - p.x, q.z - p.z) < 0.95 && Math.abs(q.y - p.y) < 0.2)) {
-    p.vy = P.pad; p.grounded = false; p.air = P.coyote; p.padded = true; p.sliding = false; p.climb = P.climbTime;
+    p.vy = P.pad; p.grounded = false; p.air = P.coyote; p.padded = p.leapt = true; p.sliding = false; p.climb = P.climbTime;
   }
 
   const eye = p.low ? P.eyeLow : P.eyeStand;
@@ -168,6 +190,10 @@ export function stepPlayer(p, input, solids, dt = DT) {
   p.stepped *= Math.exp(-14 * dt);
 }
 
+// 주먹에 맞아 밀려난다. yaw는 때린 사람이 바라보는 쪽
+export function shove(p, yaw, knock, lift) {
+  p.vx = -Math.sin(yaw) * knock; p.vz = -Math.cos(yaw) * knock; p.vy = Math.max(p.vy, lift); p.grounded = p.sliding = false; p.air = P.coyote;
+}
 export const eyeY = (p) => p.y + p.eye - p.stepped;
 
 export function lookDir(yaw, pitch) {

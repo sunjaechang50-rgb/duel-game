@@ -3,7 +3,7 @@ export const ACTIONS = {
   fwd: ['앞으로', 'KeyW'], back: ['뒤로', 'KeyS'], left: ['왼쪽', 'KeyA'], right: ['오른쪽', 'KeyD'],
   jump: ['점프, 벽 타기', 'Space'], low: ['슬라이딩, 앉기', 'ShiftLeft'], run: ['달리기와 걷기 전환', 'KeyV'],
   fire: ['쏘기', 'Mouse0'], aim: ['조준', 'Mouse2'], reload: ['재장전', 'KeyR'],
-  gun1: ['주 무기', 'Digit1'], gun2: ['보조 무기', 'Digit2'], swap: ['무기 바꾸기', 'Wheel'],
+  gun1: ['주 무기', 'Digit1'], gun2: ['보조 무기', 'Digit2'], fist: ['맨손', 'Digit3'], swap: ['무기 바꾸기', 'Wheel'],
   throw: ['투척 장비', 'KeyG'], cell: ['에너지 셀', 'KeyQ'], bandage: ['붕대', 'KeyE'],
   skill: ['영웅 스킬', 'KeyC'],
   challenge: ['30초 도전', 'KeyF'], clear: ['기록 지우기', 'KeyT'],

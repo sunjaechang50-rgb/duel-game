@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import * as tr from '../src/training.js';
 import { DT, P, blocked, createPlayer, solidsOf, stepPlayer } from '../src/physics.js';
-import { createTargets, stepTarget, targetBoxes } from '../src/combat.js';
+import { createTargets, hitPart, stepTarget } from '../src/combat.js';
 import { createField, stepStations, takeItem } from '../src/items.js';
 import { createRemote, moveRemote, packState, receiveState } from '../src/remote.js';
 import { createVitals } from '../src/vitals.js';
@@ -39,6 +39,12 @@ test('상대 위치를 부드럽게 잇고, 순서가 바뀌거나 잘못된 값
   assert.equal(r.seen, n);
 });
 test('앉으면 맞는 범위도 낮아진다', () => {
-  assert(Math.abs(targetBoxes({ x: 0, y: 0, z: 0 }).head.max[1] - 1.84) < 1e-9);
-  assert(targetBoxes({ x: 0, y: 0, z: 0, h: P.low }).head.max[1] < 1.1);
+  const at = (x, y, q = {}) => hitPart([x, y, -5], [0, 0, 1], { x: 0, y: 0, z: 0, ...q })?.part;
+  assert.equal(at(0, 1.7), 'head'); assert.equal(at(0, 1.7, { h: P.low }), undefined); assert.equal(at(0, 1, { h: P.low }), 'head'); assert.equal(at(0.1, 0.2, { h: P.low }), 'leg');
+});
+test('부위: 팔, 몸통, 다리를 구분하고, 돌아선 상대도 함께 돌아간다', () => {
+  const at = (x, y, q = {}) => hitPart([x, y, -5], [0, 0, 1], { x: 0, y: 0, z: 0, ...q })?.part;
+  assert.equal(at(0, 1.2), 'torso'); assert.equal(at(0.3, 1.2), 'arm'); assert.equal(at(-0.3, 1.2), 'arm'); assert.equal(at(0.1, 0.4), 'leg'); assert.equal(at(0.45, 1.2), undefined); assert.equal(at(0, 2), undefined);
+  assert.equal(at(0.15, 1.2), 'torso', '팔 뒤에 몸통이 있으면 몸통');
+  assert.equal(at(0.5, 1.2, { yaw: Math.PI / 2 }), undefined); assert.equal(at(-0.5, 1.2, { yaw: Math.PI / 2 }), 'arm', '옆에서는 앞으로 뻗은 팔이 보인다');
 });

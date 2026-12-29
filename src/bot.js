@@ -6,7 +6,7 @@ import { WEAPONS, createGun, damageAt, spreadOf, startReload, stepGun } from './
 import { HEROES, SKILLS, SLOWED, barrierUp, createSkill, startSkill, stepSkill, wallSpot } from './skills.js';
 import { ITEMS, RULES, createBag, nearItem, stepBag, useItem } from './items.js';
 import { THROWS, blastDamage, flashAmount, inZone, smokeBlocks } from './throwables.js';
-import { M, zoneRadius } from './match.js';
+import { M, holder, outside, zoneRadius } from './match.js';
 import { punch, rayShot, scatter, trace } from './combat.js';
 import { packState } from './remote.js';
 import { createNav } from './nav.js';
@@ -106,8 +106,14 @@ export function createBot({ world, hero = 'rush', level = 'normal', side = 1, sa
       if (foe.using && d < 26) notice(foe, 2, true); else if (foe.loud && d < 22 && (!mem || now - mem.t > 0.6)) notice(foe, 3.5);
     }
     const r = zoneRadius(match.el, world.reach), me = Math.hypot(p.x, p.z), low = v.hp < 50 || v.shield < 20, want = RANGE[gun.w.id];
+    // 막판에는 중앙을 먼저 차지하러 간다. 안에 들어가면 지키면서 싸운다
+    if (match.el > M.cap - 5 && me > M.point - 1) {
+      if (match.el > M.cap || !visible) bag.using = null;
+      if (!bag.using) { if (goal?.kind !== 'cap' || !path.length) setGoal(spot((q) => (Math.hypot(q.x, q.z) > M.point - 1.4 ? Infinity : dist(q) + Math.abs(q.y - p.y) * 3), 400), 'cap'); return; }
+    }
     // 구역 안으로
     if (me > r - 1.2) { const k = Math.max(0, r * 0.4) / (me || 1); bag.using = null; setGoal({ x: p.x * k, y: p.y, z: p.z * k }, 'zone'); return; }
+    if (match.el > M.cap && !bag.using) { path = []; goal = null; if (!visible && wounded() && holder(match) !== 1 - side) heal(); return; }
     if (bag.using) { path = []; if (visible && d < 9 && bag.left > 0.9 && (d < 6 || rand() < 0.1)) bag.using = null; return; }
     if (wounded() && !visible && now - hitAt > 0.8 && now - (mem?.t ?? -9) > 0.5 && heal()) return;
     // 위험하면 스킬로 시간을 벌거나 숨는다
@@ -192,7 +198,7 @@ export function createBot({ world, hero = 'rush', level = 'normal', side = 1, sa
     if (alive && on) {
       if ((think -= dt) <= 0) { think = 0.1; decide(); toss(); }
       seen = visible ? seen + dt : Math.max(0, seen - dt * 0.7);
-      if (Math.hypot(p.x, p.z) > zoneRadius(match.el, world.reach)) { if ((zoneTick -= dt) <= 0) { zoneTick = M.tick; const t = rs.taken; hurt(M.damage, 0, '구역'); rs.taken = t; } }
+      if (outside(match, p, world.reach)) { if ((zoneTick -= dt) <= 0) { zoneTick = M.tick; const t = rs.taken; hurt(M.damage, 0, '구역'); rs.taken = t; } }
       let inGas = false; const fire = (burn -= dt) <= 0; if (fire) burn = 0.25;
       for (const z of env.zones()) if (z.kind !== 'smoke' && inZone(z, p.x, p.y, p.z, solids)) { if (z.kind === 'tear') inGas = true; else if (fire) { const d = THROWS.fire.dps * 0.25; hurt(d, 0, '투척 장비'); if (z.mine) say({ t: 'd', d }); if (!path.length) setGoal(spot((q) => (dist(q) < 4 || dist(q) > 10 ? Infinity : dist(q))), 'dodge'); } }
       gas += ((inGas ? 1 : 0) - gas) * (1 - Math.exp(-(inGas ? 5 : 1.2) * dt));

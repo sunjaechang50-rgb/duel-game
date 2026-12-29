@@ -1,18 +1,20 @@
-// 재질. 그림 파일 없이 캔버스에 무늬와 높낮이를 그려 색과 요철을 만든다.
-// 나중에 사진 텍스처를 받으면 이 표에서 재질별로 바꿔 끼우면 된다.
+// 재질. photo가 있으면 texdata.js의 사진을 쓰고, 나머지는 캔버스에 무늬와 높낮이를 그려 색과 요철을 만든다.
 import * as THREE from 'three';
+import { PHOTOS } from './texdata.js';
 const S = 256;
 const SPEC = {
   marble: { p: 'blocks', rows: 4, cols: 2, color: [200, 184, 152], vary: 16, tile: 2.4, bump: 2 },
   column: { p: 'blocks', rows: 3, cols: 1, color: [228, 210, 176], vary: 12, tile: 3, bump: 1.6 },
   brick: { p: 'blocks', rows: 9, cols: 4, color: [186, 124, 84], vary: 26, tile: 2.2, bump: 2.2 },
   ruin: { p: 'blocks', rows: 18, cols: 5, color: [184, 150, 112], vary: 27, tile: 2.6, bump: 2, moss: 0.35, soft: 0.45 },
-  earth: { p: 'noise', color: [136, 118, 82], vary: 40, tile: 5, bump: 2, moss: 0.95 },
-  tile: { p: 'blocks', rows: 4, cols: 4, color: [214, 196, 164], vary: 14, tile: 3, bump: 1.4 },
+  earth: { p: 'noise', color: [136, 118, 82], vary: 40, tile: 4, bump: 2, moss: 0.95, photo: 1.2 },
+  grass: { p: 'noise', color: [140, 138, 84], vary: 34, tile: 4, bump: 1.6, moss: 0.95, photo: 1.2 },
+  cliff: { p: 'noise', color: [140, 124, 76], vary: 60, tile: 12, bump: 3, moss: 0.6, photo: 1.4 },
+  tile: { p: 'blocks', rows: 4, cols: 4, color: [214, 196, 164], vary: 14, tile: 3, bump: 1.4, photo: 1, rough: 0.62 },
   planter: { p: 'blocks', rows: 3, cols: 3, color: [196, 112, 78], vary: 14, tile: 1.4, bump: 1.4 },
   sand: { p: 'noise', color: [222, 186, 132], vary: 34, tile: 6, bump: 1.6 },
-  dust: { p: 'noise', color: [214, 142, 92], vary: 34, tile: 7, bump: 1.8 },
-  rock: { p: 'noise', color: [186, 98, 62], vary: 60, tile: 7, bump: 3, strata: true },
+  dust: { p: 'noise', color: [214, 142, 92], vary: 34, tile: 4, bump: 1.8, photo: 1.5 },
+  rock: { p: 'noise', color: [186, 98, 62], vary: 60, tile: 5, bump: 3, strata: true, photo: 1.6 },
   plaster: { p: 'noise', color: [244, 241, 233], vary: 14, tile: 4, bump: 0.8 },
   asphalt: { p: 'noise', color: [44, 48, 62], vary: 24, tile: 5, bump: 1, rough: 0.32, metal: 0.25 },
   metal: { p: 'panels', color: [118, 132, 146], vary: 12, tile: 1.6, bump: 2, rough: 0.42, metal: 0.65 },
@@ -80,12 +82,21 @@ function draw(spec, seed) {
   return { map, normalMap, emissiveMap };
 }
 
+// 사진은 맵을 만들기 전에 모두 풀어 둔다. 풀지 못한 재질은 그린 무늬로 대신한다
+const photos = {};
+const load = async (url, color) => {
+  const im = new Image(); im.src = url; await im.decode();
+  const t = new THREE.Texture(im); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = 8; if (color) t.colorSpace = THREE.SRGBColorSpace; t.needsUpdate = true; return t;
+};
+export const loadPhotos = () => Promise.all(Object.entries(PHOTOS).map(async ([kind, [c, n]]) => { try { const [map, normalMap] = await Promise.all([load(c, true), load(n, false)]); photos[kind] = { map, normalMap }; } catch { /* 그린 무늬를 쓴다 */ } }));
+
 const cache = {};
 export const tileOf = (kind) => SPEC[kind].tile;
 export function material(kind) {
   if (cache[kind]) return cache[kind];
-  const s = SPEC[kind], t = draw(s, 7 + Object.keys(SPEC).indexOf(kind) * 31);
+  const s = SPEC[kind], t = photos[kind] || draw(s, 7 + Object.keys(SPEC).indexOf(kind) * 31);
   const m = new THREE.MeshStandardMaterial({ map: t.map, normalMap: t.normalMap, roughness: s.rough ?? 0.88, metalness: s.metal ?? 0 });
+  if (photos[kind]) m.normalScale.set(s.photo, s.photo);
   if (t.emissiveMap) { m.emissiveMap = t.emissiveMap; m.emissive.set(0xffffff); m.emissiveIntensity = 1.5; }
   m.userData.shared = true;
   return (cache[kind] = m);

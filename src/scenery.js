@@ -76,7 +76,7 @@ const BUILD = {
     for (let i = 0; i < 900; i++) { const c = i % 2, x = c ? (rand(i) - 0.5) * 3 : (rand(i) - 0.5) * 30, z = (rand(i, 1) - 0.5) * (c ? 23 : 30); if (Math.hypot(x, z) < R - 0.4 && !boxes.some((b) => b.y === 0 && Math.abs(x - b.x) < b.w / 2 && Math.abs(z - b.z) < b.d / 2)) (i % 3 ? a1 : a2).push(place(x, 0.1, z, i, 0.5 + rand(i, 2) * 0.8)); }
     for (let i = 0; i < 34; i++) for (const s of [-1, 1]) if (rand(i, s + 4) > 0.35) { const z = i * 0.7 - 11.6; pads.push(place(s * 1.86, 0.1, z, rand(i, s + 6) * 0.4, 0.3, 0.22, 0.36)); }       // 사진 속 통로 양쪽의 돌
     many(g, tuft, green, a1); many(g, tuft, pale, a2); const unit = new THREE.BoxGeometry(1, 1, 1); many(g, unit, tiled('ruin', 0.4, 0.2), bits, true); many(g, unit, tiled('marble', 0.3, 0.3), pads, true);
-    const strip = new THREE.Mesh(new THREE.PlaneGeometry(3.2, 24).rotateX(-Math.PI / 2), tiled('earth', 1, 7)); strip.material.color.set(0xb4d67a); strip.position.y = 0.012; strip.receiveShadow = true; g.add(strip);
+    const strip = new THREE.Mesh(new THREE.PlaneGeometry(3.2, 24).rotateX(-Math.PI / 2), tiled('grass', 1, 7)); strip.material.color.set(0xd2e6a8); strip.position.y = 0.012; strip.receiveShadow = true; g.add(strip);
     // 벽에 난 얕은 아치 무늬
     const niche = []; for (const b of boxes) if (b.c === 'ruin' && b.y === 0 && b.h >= 3 && b.h < 4 && b.w < 2 && b.d >= 2.6) for (let z = b.z - b.d / 2 + 1.3; z <= b.z + b.d / 2 - 1.2; z += 2.4) for (const s of [-1, 1]) niche.push(place(b.x + s * (b.w / 2 + 0.012), 0.35, z, s * Math.PI / 2, 0.8));
     many(g, hole, plain(0x3d2e20), niche);
@@ -100,6 +100,7 @@ const BUILD = {
   neon(g) {
     const tower = new THREE.BoxGeometry(1, 1, 1), skin = tiled('facade', 3, 8);
     many(g, tower, skin, Array.from({ length: 46 }, (_, i) => { const a = (i / 46) * 6.28, r = 36 + rand(i) * 40, h = 16 + rand(i, 1) * 38; return place(Math.sin(a) * r, h / 2, Math.cos(a) * r * 1.2, rand(i, 2), 8 + rand(i, 3) * 7, h, 8 + rand(i, 4) * 7); }));
+    for (const b of MAPS.neon.boxes) if (b.c === 'facade') { const roof = new THREE.Mesh(new THREE.PlaneGeometry(b.w, b.d).rotateX(-Math.PI / 2), tiled('asphalt', b.w / 5, b.d / 5)); roof.position.set(b.x, b.y + b.h + 0.012, b.z); roof.receiveShadow = true; g.add(roof); }      // 올라설 수 있는 지붕
     const words = [['라멘', 0xff4d6d], ['야시장', 0xffb02e], ['오락실', 0x37e0ff], ['만화방', 0xb46bff], ['국수', 0xff7a2e], ['24시', 0x4dffb0], ['찻집', 0xff5ec4], ['책방', 0x5aa8ff]];
     const spots = [[-3.97, 3.7, 10.5, 1], [-3.97, 4.6, 7, 1], [3.97, 3.9, 12, -1], [3.97, 3.2, 7.6, -1], [8.03, 3.8, 9, 1], [-9.03, 3.6, 8, -1], [14.96, 4.4, 4, -1], [-14.96, 4.6, 13, 1]];
     spots.forEach(([x, y, z, f], i) => [1, -1].forEach((s) => { const [t, c] = words[(i + (s < 0 ? 3 : 0)) % 8], m = neonSign(t, c); m.position.set(x * s, y, z * s); m.rotation.y = f * s * Math.PI / 2; g.add(m); }));
@@ -111,7 +112,8 @@ const BUILD = {
   },
   island(g) {
     const sea = new THREE.Mesh(new THREE.CircleGeometry(290, 48).rotateX(-Math.PI / 2), new THREE.MeshStandardMaterial({ color: 0x1277b8, roughness: 0.18, metalness: 0.35, normalMap: tiled('sand', 90, 90).normalMap })); sea.position.y = -7; g.add(sea);
-    const cliff = new THREE.CylinderGeometry(1, 1.25, 1, 28, 4); jitter(cliff, 0.06); many(g, cliff, tiled('tile', 24, 3), [place(0, -4.3, 0, 0, 46, 8, 52)]);
+    const cliff = new THREE.CylinderGeometry(1, 1.25, 1, 28, 4); jitter(cliff, 0.06); many(g, cliff, tiled('cliff', 14, 1), [place(0, -4.3, 0, 0, 46, 8, 52)]);
+    const land = new THREE.Mesh(new THREE.CircleGeometry(1, 48).rotateX(-Math.PI / 2), tiled('cliff', 8, 9)); land.scale.set(45.8, 1, 51.8); land.position.y = -0.28; land.receiveShadow = true; g.add(land);
     const homes = [], domes = [], doors = [];
     for (let i = 0; i < 34; i++) { const side = i % 2 ? 1 : -1, end = i % 5 === 0, x = end ? (rand(i) - 0.5) * 40 : side * (23 + rand(i) * 11), z = end ? side * (30 + rand(i, 1) * 9) : (rand(i, 1) - 0.5) * 64, w = 4 + rand(i, 2) * 3.5, h = 4 + rand(i, 3) * 6;
       homes.push(place(x, h / 2, z, 0, w, h, w * 0.9)); if (i % 3 === 0) domes.push(place(x, h, z, 0, w * 0.4)); doors.push(place(x - Math.sign(x) * (w / 2 + 0.02), h - 1.3, z, 0, 0.08, 1.3, 0.8)); }
@@ -131,8 +133,8 @@ const BUILD = {
     many(g, new THREE.BoxGeometry(0.16, 2.8, 0.16), material('wood'), [-10, -5, 5, 10].flatMap((x) => [place(x, 1.4, 1.2), place(x, 1.4, -1.2)]), true);
   },
   yard(g) {
-    const land = new THREE.Mesh(new THREE.CircleGeometry(230, 40).rotateX(-Math.PI / 2), plain(0xa9a58c)); land.position.y = -1.2; g.add(land);
-    const hill = new THREE.SphereGeometry(1, 16, 8); many(g, hill, plain(0x7f9a78), Array.from({ length: 16 }, (_, i) => { const a = i / 16 * 6.28; return place(Math.sin(a) * 120, -4, Math.cos(a) * 120, a, 34, 12 + rand(i) * 20, 26); }));
+    const land = new THREE.Mesh(new THREE.CircleGeometry(230, 40).rotateX(-Math.PI / 2), tiled('grass', 70, 70)); land.position.y = -1.2; g.add(land);
+    const hill = new THREE.SphereGeometry(1, 16, 8); many(g, hill, tiled('cliff', 4, 2), Array.from({ length: 16 }, (_, i) => { const a = i / 16 * 6.28; return place(Math.sin(a) * 120, -4, Math.cos(a) * 120, a, 34, 12 + rand(i) * 20, 26); }));
   },
 };
 export function buildScenery(theme) { const g = new THREE.Group(); BUILD[theme]?.(g); return g; }

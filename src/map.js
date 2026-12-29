@@ -26,10 +26,10 @@ const single = [
   { x: 0, z: 0, w: 36, d: 56, y: -1, h: 1, c: 'floor' },
   { x: 0, z: 0, w: 10, d: 8, y: 0, h: 1.5, c: 'stone' },          // 중앙 단상
   { x: 0, z: 0, w: 3, d: 1.2, y: 1.5, h: 3, c: 'pillar' },
-  { x: -18.5, z: 0, w: 1, d: 58, y: 0, h: SIZE.wall, c: 'wall' },
-  { x: 18.5, z: 0, w: 1, d: 58, y: 0, h: SIZE.wall, c: 'wall' },
-  { x: 0, z: 28.5, w: 36, d: 1, y: 0, h: SIZE.wall, c: 'wall' },
-  { x: 0, z: -28.5, w: 36, d: 1, y: 0, h: SIZE.wall, c: 'wall' },
+  { x: -18.5, z: 0, w: 1, d: 58, y: 0, h: SIZE.wall, c: 'wall', edge: true },
+  { x: 18.5, z: 0, w: 1, d: 58, y: 0, h: SIZE.wall, c: 'wall', edge: true },
+  { x: 0, z: 28.5, w: 36, d: 1, y: 0, h: SIZE.wall, c: 'wall', edge: true },
+  { x: 0, z: -28.5, w: 36, d: 1, y: 0, h: SIZE.wall, c: 'wall', edge: true },
 ];
 
 export const boxes = [

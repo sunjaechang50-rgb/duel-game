@@ -1,11 +1,11 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { MAPS } from '../src/maps.js';
-import { DT, P, blocked, createPlayer, rayWorld, stepPlayer } from '../src/physics.js';
+import { DT, P, RING_TOP, blocked, createPlayer, rayWorld, solidsOf, stepPlayer } from '../src/physics.js';
 import { createTargets, stepTarget } from '../src/combat.js';
 import { THROWS, createThrown, stepThrown } from '../src/throwables.js';
 for (const [id, m] of Object.entries(MAPS)) {
-  const inside = (x, z) => (m.ring ? Math.hypot(x, z) < m.ring : blocked(m.solids, x, -0.5, z, 0.4));
+  const inside = (x, z) => (m.ring ? Math.hypot(x, z) < m.rim : m.boxes.some((b) => (b.y < 0 || b.edge) && Math.abs(x - b.x) <= b.w / 2 && Math.abs(z - b.z) <= b.d / 2));
   test(`${id}: 시작 지점, 아이템, 과녁 자리가 비어 있고 바닥이 있다`, () => {
     const ok = (x, y, z, what) => { assert(inside(x, z), `${what} 밖`); assert(!blocked(m.solids, x, y + 0.01, z, P.stand), `${what} 겹침 ${x},${y},${z}`); assert(blocked(m.solids, x, y - 0.05, z, 1), `${what} 공중 ${x},${y},${z}`); };
     m.spawns.forEach((s) => ok(s.x, s.y, s.z, '시작'));
@@ -45,4 +45,37 @@ test('벽 타기: 점프를 눌러야 오르고, 휴대폰 방식은 벽을 보�
 test('슬라이딩 속도는 달리기보다 살짝만 빠르다', () => {
   const s = [{ min: [-90, -1, -90], max: [90, 0, 90] }], p = createPlayer({ x: 0, y: 0, z: 80, yaw: 0 }); let top = 0;
   for (let i = 0; i < 300; i++) { stepPlayer(p, { fwd: 1, side: 0, low: i >= 100, lowPress: i === 100 }, s); top = Math.max(top, Math.hypot(p.vx, p.vz)); } assert(top > P.run * 1.05 && top <= P.run * 1.2 + 1e-9, `${top}`);
+});
+
+test('콜로세움: 둥근 벽 위 앞길에 올라서고 걸을 수 있으며, 그 바깥으로는 못 나간다. 아래에서는 벽이 그대로 막는다', () => {
+  const s = MAPS.colosseum.solids, p = createPlayer({ x: 17, y: 4.6, z: 0, yaw: -Math.PI / 2 });
+  for (let i = 0; i < 240; i++) stepPlayer(p, { fwd: 1, side: 0 }, s); assert.equal(p.y, RING_TOP); assert(p.grounded && Math.hypot(p.x, p.z) > 19.5 && Math.hypot(p.x, p.z) < 20.6, `${p.x}`);
+  assert(blocked(s, 19, 3, 0, 1) && !blocked(s, 19, 4, 0, P.stand) && blocked(s, 21, 4, 0, 1));
+  const down = rayWorld([19, 5.6, 0], [0, -1, 0], s); assert(Math.abs(down.t - 1.6) < 1e-9);
+  assert(Math.abs(rayWorld([0, 5, 0], [1, 0, 0], s).t - 20.6) < 1e-9);
+  for (let i = 0; i < 360; i++) { p.yaw = Math.PI / 2; stepPlayer(p, { fwd: 1, side: 0 }, s); if (p.x < 17) break; } assert(p.x < 17.1);
+});
+test('맵 안의 지붕과 벽 위는 모두 설 수 있다. 막힌 곳은 가장 바깥 면뿐이다', () => {
+  for (const [id, m] of Object.entries(MAPS)) for (const b of m.boxes) {
+    if (b.y < 0 || b.edge === 'sheer' || b.w < 0.9 || b.d < 0.9) continue;
+    let free = false; for (let i = -4; i <= 4 && !free; i++) for (let j = -4; j <= 4 && !free; j++) free = !blocked(m.solids, b.x + (i / 8) * b.w, b.y + b.h + 0.01, b.z + (j / 8) * b.d, P.stand);
+    const covered = m.boxes.some((q) => q !== b && q.y < b.y + b.h + P.stand && q.y + q.h > b.y + b.h && Math.abs(q.x - b.x) < (q.w + b.w) / 2 && Math.abs(q.z - b.z) < (q.d + b.d) / 2);
+    assert(free || covered, `${id} ${JSON.stringify(b)}`);
+  }
+  const s = MAPS.island.solids, p = createPlayer({ x: 18.5, y: 4.6, z: 0, yaw: -Math.PI / 2 }); for (let i = 0; i < 240; i++) stepPlayer(p, { fwd: 1, side: 0, jump: i === 60 }, s); assert.equal(p.y, 4.5); assert(p.x < 19);
+});
+const F = { x: 0, z: 0, w: 80, d: 80, y: -1, h: 1 }, W = { x: 0, z: -6, w: 40, d: 6, y: 0, h: 3.4 };
+const rush = (boxes, input, sec = 3) => { const s = solidsOf([F, ...boxes]), p = createPlayer({ x: 0, y: 0, z: 1, yaw: 0 }); let climbed = 0, best = 0, at = null; for (let i = 0; i < sec / DT; i++) { stepPlayer(p, { fwd: 1, side: 0, ...input(p, i) }, s); climbed += p.climbing; best = Math.max(best, p.y); if (at === null && p.grounded && p.y >= 3.39) at = i * DT; } return { p, climbed, best, at }; };
+test('계단은 걷든 뛰든 벽으로 여기지 않는다', () => {
+  const st = [...Array.from({ length: 8 }, (_, i) => ({ x: 0, z: -2 - i * 0.6, w: 6, d: 0.6, y: 0, h: 0.4 * (i + 1) })), { x: 0, z: -12, w: 6, d: 9, y: 0, h: 3.2 }];
+  for (const jump of [() => false, (p, i) => i === 45, (p) => p.grounded, (p, i) => i % 17 === 0]) for (const auto of [false, true]) { const r = rush(st, (p, i) => ({ jump: jump(p, i), auto })); assert.equal(r.climbed, 0); assert(r.best >= 3.19, `${r.best}`); }
+});
+test('벽을 오르다 튀어나온 턱이나 좁은 단을 만나도 이어서 끝까지 오른다. 넓은 지붕은 막는다', () => {
+  const jump = (p) => ({ jump: p.z < -2 && p.grounded && p.y < 0.05 });
+  for (const lip of [{ x: 0, z: -2.85, w: 40, d: 0.3, y: 2, h: 0.3 }, { x: 0, z: -2.75, w: 40, d: 0.5, y: 2.2, h: 0.4 }, { x: 0, z: -2.8, w: 40, d: 0.4, y: 3, h: 0.4 }, { x: 0, z: -5.7, w: 40, d: 6, y: 0, h: 1.8 }]) { const r = rush([W, lip], jump); assert(r.at !== null && r.at < 2.3, JSON.stringify([lip, r.at, r.best])); }
+  assert(rush([W, { x: 0, z: -1, w: 40, d: 4, y: 2.2, h: 0.4 }], jump).best < 1);
+});
+test('벽 타기는 너그럽다: 비스듬히 보거나, 키를 잠깐 놓치거나, 뛰는 때가 달라도 오르고, 달리던 속도를 이어받는다', () => {
+  const s = solidsOf([F, W]);
+  for (const yaw of [0, 0.5, 1, -1.1]) for (const at of [2.2, 1.2, 0.4]) { const p = createPlayer({ x: 0, y: 0, z: 1, yaw }); let ok = false, jumped = false, n = 0; for (let i = 0; i < 480 && !ok; i++) { const j = !jumped && p.z < -2.62 + at; jumped ||= j; if (p.climbing) n++; stepPlayer(p, { fwd: n > 10 && n < 20 ? 0 : 1, side: 0, jump: j }, s); ok = p.grounded && p.y > 3.39; } assert(ok, `${yaw} ${at}`); if (yaw === 0) assert(Math.hypot(p.vx, p.vz) > 4.5); }
 });

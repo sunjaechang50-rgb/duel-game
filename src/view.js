@@ -179,6 +179,13 @@ export function createView(canvas) {
     fragmentShader: 'varying vec3 p; varying vec2 u; uniform float time; void main(){ float s=smoothstep(.42,.5,abs(fract((p.y+u.x*90.)*.35-time*.35)-.5)); float a=mix(.34,.04,clamp(p.y/16.,0.,1.))+s*.18; gl_FragColor=vec4(mix(vec3(.95,.22,.16),vec3(1.,.6,.3),s),a); }' }));
   zone.visible = false; zone.position.y = 12; scene.add(zone);
   function setZone(r, time) { zone.visible = r !== null; if (!zone.visible) return; zone.scale.set(Math.max(0.01, r), 1, Math.max(0.01, r)); zone.material.uniforms.time.value = time; }
+  // 막판의 중앙 점령 구역: 바닥에서 솟는 빛 기둥. 차지한 쪽의 색으로 바뀐다
+  const point = new THREE.Mesh(new THREE.CylinderGeometry(1, 1, 9, 64, 1, true), new THREE.ShaderMaterial({ transparent: true, side: THREE.DoubleSide, depthWrite: false, uniforms: { time: { value: 0 }, tint: { value: new THREE.Color() }, power: { value: 1 } },
+    vertexShader: 'varying float y; varying float u; void main(){ y=position.y+4.5; u=uv.x; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.); }',
+    fragmentShader: 'varying float y; varying float u; uniform float time,power; uniform vec3 tint; void main(){ float s=smoothstep(.44,.5,abs(fract(u*24.+y*.25-time*.25)-.5)); float a=.42*exp(-y*.45)+.05+s*.2*exp(-y*.22); gl_FragColor=vec4(tint,a*power*smoothstep(9.,6.,y)); }' }));
+  point.visible = false; point.position.y = 4.5; scene.add(point);
+  const TINT = { soon: 0xffe08a, open: 0xffd23f, both: 0xffffff, mine: 0x3fd0c0, foe: 0xff5a3c };
+  function setPoint(kind, r, time) { point.visible = kind !== null; if (!kind) return; const u = point.material.uniforms; point.scale.set(r, 1, r); u.time.value = time; u.tint.value.setHex(TINT[kind]); u.power.value = kind === 'soon' ? 0.55 + Math.sin(time * 6) * 0.25 : kind === 'both' ? 0.8 + Math.sin(time * 14) * 0.2 : 1; }
   const shields = new Map();
   function showBarriers(list, time) {
     // 얼음 기둥: 높이와 각도가 조금씩 다른 육각 얼음 덩어리. 맞을수록 하얗게 금이 간다
@@ -274,7 +281,7 @@ export function createView(canvas) {
   addEventListener('resize', resize); resize();
 
   return {
-    scene, camera, gun, flash, showClimb, setGun, showGhost, showArc, setWire, setZone, showBarriers,
+    scene, camera, gun, flash, showClimb, setGun, showGhost, showArc, setWire, setZone, setPoint, showBarriers,
     handPoint: () => new THREE.Vector3(-0.22, -0.25, -0.5).applyEuler(camera.rotation).add(camera.position).toArray(), showBullets, showThrown, explode, loadLevel, burst, guard, slam, mark, tracer, stepFx,
     setQuality(ratio, high, shadow) {
       post = high; renderer.setPixelRatio(ratio);

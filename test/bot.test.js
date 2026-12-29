@@ -9,7 +9,7 @@ import { THROWS, createThrown, createZone, hasZone, stepThrown } from '../src/th
 import { createField, stepCore, stepField, takeItem } from '../src/items.js';
 
 // AI 둘이 같은 소식을 주고받으며 한 라운드를 치른다. 화면 없이 규칙만 돌린다.
-export function fight(map, heroes, levels, seed, rounds = 1, limit = 125) {
+export function fight(map, heroes, levels, seed, rounds = 1, limit = 165) {
   let s = seed; const rand = () => (s = (s * 16807) % 2147483647) / 2147483647;
   const world = MAPS[map], field = createField(), m = createMatch(), barriers = [], zones = [], thrown = [], tally = { len: [], wins: [0, 0], kinds: {}, stuck: 0 }; world.solids.barriers = barriers;
   const bots = [];
@@ -22,11 +22,11 @@ export function fight(map, heroes, levels, seed, rounds = 1, limit = 125) {
     o.receive(d);
   };
   for (const i of [0, 1]) bots.push(createBot({ world, hero: heroes[i], level: levels[i], side: i, say: say(i), rand, env: { zones: () => zones, barriers: () => barriers, items: () => field.list } }));
-  const start = 1; let el = 0, r = 0, t = 0;
+  let r = 0, t = 0, sent = 0;
   while (r < rounds && t < rounds * (limit + 20)) {
     t += DT;
-    const e = stepMatch(m, DT, { ready: [true, true], dead: bots.map((b) => b.v.hp <= 0), again: [true, true] });
-    if (e) { if (e === 'prep') { field.list = []; barriers.length = zones.length = thrown.length = 0; } if (e === 'end') { tally.len.push(m.el); if (m.winner >= 0) tally.wins[m.winner]++; r++; } for (const b of bots) b.receive(packMatch(m)); }
+    const e = stepMatch(m, DT, { ready: [true, true], dead: bots.map((b) => b.v.hp <= 0), again: [true, true], at: bots.map((b) => b.p), life: bots.map((b) => b.v.hp + b.v.shield) });
+    if (e) { if (e === 'prep') { field.list = []; barriers.length = zones.length = thrown.length = 0; } if (e === 'end') { tally.len.push(m.el); tally.by = [...(tally.by || []), m.by]; if (m.winner >= 0) tally.wins[m.winner]++; r++; } for (const b of bots) b.receive(packMatch(m)); } else if (m.el > M.cap && (sent -= DT) <= 0) { sent = 0.15; for (const b of bots) b.receive(packMatch(m)); }
     if (m.ph === 'fight') { stepField(field, world.items, DT, ['mid'], rand); stepCore(field, { x: 0, y: world.core, z: 0 }, M.core, M.coreAgain, DT); }
     for (let i = barriers.length - 1; i >= 0; i--) if ((barriers[i].age += DT) > SKILLS.wall.time || barriers[i].hp <= 0) barriers.splice(i, 1);
     for (let i = thrown.length - 1; i >= 0; i--) if (stepThrown(thrown[i], world.solids, DT)) { const g = thrown.splice(i, 1)[0]; if (hasZone(g.kind)) zones.push(createZone(g, world.solids)); else for (const b of bots) b.pop(g); }
@@ -38,6 +38,15 @@ export function fight(map, heroes, levels, seed, rounds = 1, limit = 125) {
 if (!process.env.SIM) {
   for (const [i, id] of Object.keys(MAPS).entries()) test(`${id}: AI끼리 스스로 찾아가 싸워 라운드를 끝낸다`, () => {
     const { tally, rounds, bots } = fight(id, [['swift', 'guard'], ['rush', 'swift'], ['guard', 'rush'], ['swift', 'rush'], ['rush', 'guard']][i], ['normal', 'normal'], 77 + i, 2);
-    assert.equal(rounds, 2); assert(tally.kinds.h > 10, JSON.stringify(tally)); assert(bots[0].nav.nodes.length > 300); for (const l of tally.len) assert(l > 3 && l < 125, `${l}`);
+    assert.equal(rounds, 2); assert(tally.kinds.h > 10, JSON.stringify(tally)); assert(bots[0].nav.nodes.length > 300); for (const l of tally.len) assert(l > 3 && l < 160, `${l}`);
   });
 }
+
+if (!process.env.SIM) test('막판이 되면 AI가 중앙으로 가서 점령전을 끝낸다', () => {
+  for (const id of Object.keys(MAPS)) {
+    const world = MAPS[id], out = [], b = createBot({ world, hero: 'swift', level: 'normal', side: 1, say: (d) => out.push(d), rand: Math.random, env: { zones: () => [], barriers: () => [], items: () => [] } });
+    const m = Object.assign(createMatch(), { ph: 'fight', round: 1, q: 3, el: M.cap - 6 }); b.receive(packMatch(m)); let done = null, sent = 0;
+    for (let t = 0; t < 40 && !done; t += DT) { done = stepMatch(m, DT, { ready: [true, true], dead: [false, b.v.hp <= 0], again: [false, false], at: [{ x: 0, z: 15 }, b.p], life: [175, 175] }); if ((sent -= DT) <= 0) { sent = 0.15; b.receive(packMatch(m)); } b.step(DT); }
+    assert.equal(m.winner, 1, `${id} ${m.cap}`); assert.equal(m.by, 'cap', id);
+  }
+});

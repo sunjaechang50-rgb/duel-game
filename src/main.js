@@ -1,5 +1,5 @@
 import { MAPS, isMap } from './maps.js';
-import { ACTIONS, applyLayout, bind, cleanKeys, cleanLayout, createEditor, defaultKeys, keyName, moveKeys } from './controls.js';
+import { ACTIONS, applyLayout, bind, cleanKeys, cleanLayout, createEditor, defaultKeys, keyName, keyNames, moveKeys, unbind, MAX_KEYS } from './controls.js';
 import * as training from './training.js';
 import { DT, P, solidsOf, createPlayer, shove, stepPlayer, eyeY } from './physics.js';
 import { PUNCH, punchPose } from './punch.js';
@@ -14,14 +14,16 @@ import { CODE, cleanCode, createNet } from './net.js';
 import { reloadPose, reloadSounds } from './reload.js';
 import { applyReload } from './models.js';
 import { createRemote, moveRemote, packState, receiveState } from './remote.js';
+import { loadPhotos } from './materials.js';
 import { createAvatar, createDummy, createItem, createView } from './view.js';
 import { clipState, setVolume, sfx, spatial, unlock } from './sound.js';
 import { HEROES, SKILLS, SLOWED, createWall, createSkill, isHero, startSkill, stepSkill, wallAhead, wallSpot } from './skills.js';
-import { M, createMatch, packMatch, receiveMatch, stepMatch, zoneRadius } from './match.js';
+import { M, contested, createMatch, holder, outside, packMatch, receiveMatch, stepMatch, zoneRadius } from './match.js';
 
 const $ = (id) => document.getElementById(id);
 const canvas = $('view');
 let view;
+await loadPhotos();
 try { view = createView(canvas); }
 catch (e) {
   $('home').hidden = true;
@@ -81,7 +83,7 @@ let hurt = 0, hurtFrom = null, toastTimer = 0;
 // 대결
 let remote = createRemote(), avatar = null, entered = false, life = 0, seq = 0, sendTimer = 0, pingTimer = 0, ping = 0, fieldSent = '', asked = new Map();
 // 라운드와 스킬. rs는 이번 라운드의 내 기록, report는 상대가 보낸 기록
-let match = createMatch(), again = false, roundSeen = 0, zoneTick = 0, report = null, rs = freshRound(), coreSeen = false;
+let match = createMatch(), again = false, roundSeen = 0, zoneTick = 0, report = null, rs = freshRound(), coreSeen = false, capSeen = false, capWas = '';
 let skill = createSkill('wire'), barriers = [], barrierId = 0, wallHits = new Map(), slowed = 0, cut = false, healTick = 0;
 const ears = { step: 0, heal: 0, using: null, slide: false, climb: false, wind: false, go: false, w: '', time: 0 };      // 상대의 소리
 function freshRound() { return { taken: 0, shots: 0, hits: 0, heads: 0, healed: 0, skill: 0, skillHits: 0, by: '', lost: false, parts: { head: 0, torso: 0, arm: 0, leg: 0 } }; }
@@ -118,14 +120,14 @@ function setMode(next, mySide = 0, map = settings.map) {
 }
 
 // ── 입력 ── 키의 위치(e.code)를 쓰므로 한글 입력 상태에서도 그대로 동작한다.
-const held = new Set(), mouse = { fire: false, aim: false }, pressed = { jump: false, low: false };
-let binding = null;                                              // 키 설정에서 새 키를 기다리는 행동
+const held = new Set(), down = new Map(), mouse = { fire: false, aim: false }, pressed = { jump: false, low: false };
+let binding = null, bindOld = null;                                              // 키 설정에서 새 키를 기다리는 행동
 function press(code) {
   if (picking() && /^Digit[12]$/.test(code)) { chooseLoad(Number(code[5]) - 1); return; }
   if (code === 'Enter' && match.ph === 'over') { rematch(); return; }
-  const a = Object.keys(settings.keys).find((k) => settings.keys[k] === code);
+  const a = Object.keys(settings.keys).find((k) => settings.keys[k].includes(code));
   if (!a) return;
-  held.add(a);
+  down.set(code, a); held.add(a);
   if (placing && (a === 'fire' || a === 'aim')) { place(a === 'fire'); return; }
   if (a === 'fire') { mouse.fire = true; freshShot = 0.15; }
   else if (a === 'aim') mouse.aim = true;
@@ -144,20 +146,21 @@ function press(code) {
   else if (a === 'clear' && mode !== 'duel') Object.assign(stats, { shots: 0, hits: 0, heads: 0, downs: 0, deaths: 0 });
 }
 function lift(code) {
-  for (const a of Object.keys(settings.keys)) if (settings.keys[a] === code) {
-    held.delete(a);
-    if (a === 'fire') { mouse.fire = false; emptyLock = false; }
-    if (a === 'aim') mouse.aim = false;
-  }
+  const a = down.get(code); if (!a) return;
+  down.delete(code);
+  if ([...down.values()].includes(a)) return;                     // 같은 동작의 다른 키가 아직 눌려 있다
+  held.delete(a);
+  if (a === 'fire') { mouse.fire = false; emptyLock = false; }
+  if (a === 'aim') mouse.aim = false;
 }
 function toggleRun() { settings.run = !settings.run; save(); toast(settings.run ? '달리기' : '걷기'); }
 // 컴퓨터는 설정에 따라 누르는 동안 달리거나 누를 때마다 바뀌고, 휴대폰은 달리기 버튼을 따른다
 const runOn = () => (touchMode || settings.runMode === 'toggle' ? settings.run : held.has('run'));
 function bound(code) {                                            // 키 설정 화면에서 누른 키
   if (!binding) return false;
-  const lost = code === 'Escape' ? null : bind(settings.keys, binding, code);
-  binding = null; save(); drawKeys();
-  $('key-note').textContent = lost ? `"${lost}"의 키가 비었어요. 새 키를 정해 주세요.` : '';
+  const lost = code === 'Escape' ? null : bind(settings.keys, binding, code, bindOld);
+  binding = bindOld = null; save(); drawKeys();
+  $('key-note').textContent = lost ? `이 키는 "${lost}"에서 빠졌어요.` : '';
   return true;
 }
 addEventListener('keydown', (e) => {
@@ -167,7 +170,7 @@ addEventListener('keydown', (e) => {
   if (!e.repeat) press(e.code);
 });
 addEventListener('keyup', (e) => lift(e.code));
-const release = () => { held.clear(); mouse.fire = mouse.aim = pressed.jump = pressed.low = touchLow = false; freshShot = 0; touch?.reset(); };
+const release = () => { held.clear(); down.clear(); mouse.fire = mouse.aim = pressed.jump = pressed.low = touchLow = false; freshShot = 0; touch?.reset(); };
 addEventListener('blur', release);
 let wheelAt = 0;
 addEventListener('wheel', (e) => {
@@ -349,24 +352,30 @@ $('maps-done').addEventListener('click', () => show('home'));
 
 // 설정: 키, 버튼 배치, 그래픽
 function hintKeys() {
-  const k = (a) => keyName(settings.keys[a]);
+  const k = (a) => keyName(settings.keys[a][0]);
   $('keys').textContent = ['Esc 메뉴', ...(mode === 'range' ? [`${k('challenge')} 30초 도전`] : []), ...(mode !== 'duel' ? [`${k('clear')} 기록 지우기`] : [])].join(' · ');
   text('cell-key', k('cell')); text('skill-key', k('skill')); text('bandage-key', k('bandage'));
 }
 function drawKeys() {
   $('key-list').replaceChildren(...Object.entries(ACTIONS).flatMap(([a, [label]]) => {
-    const l = document.createElement('span'), b = document.createElement('button'); l.textContent = label; b.type = 'button';
-    b.textContent = binding === a ? '키를 누르세요' : keyName(settings.keys[a]); b.classList.toggle('wait', binding === a); b.classList.toggle('none', !settings.keys[a]);
-    b.setAttribute('aria-label', `${label} 키 바꾸기`);
-    b.addEventListener('click', () => { binding = a; $('key-note').textContent = 'Esc를 누르면 취소돼요.'; drawKeys(); });
-    return [l, b];
+    const l = document.createElement('span'), row = document.createElement('div'), codes = settings.keys[a]; l.textContent = label; row.className = 'codes';
+    let chip = row; const button = (name, what, go, cls = '') => { const b = document.createElement('button'); b.type = 'button'; b.textContent = name; b.className = cls; b.setAttribute('aria-label', what); b.addEventListener('click', go); chip.append(b); };
+    const wait = (old) => () => { binding = a; bindOld = old; $('key-note').textContent = '새 키를 누르세요. Esc를 누르면 취소돼요.'; drawKeys(); };
+    for (const c of codes) {
+      const on = binding === a && bindOld === c; chip = document.createElement('span'); chip.className = 'chip'; row.append(chip);
+      button(on ? '키를 누르세요' : keyName(c), `${label}: ${keyName(c)} 바꾸기`, wait(c), on ? 'wait' : '');
+      button('×', `${label}: ${keyName(c)} 지우기`, () => { unbind(settings.keys, a, c); binding = bindOld = null; save(); $('key-note').textContent = settings.keys[a].length ? '' : `"${label}"의 키가 비었어요. + 를 눌러 정해 주세요.`; drawKeys(); }, 'cut');
+    }
+    chip = row; const adding = binding === a && bindOld === null;
+    if (codes.length < MAX_KEYS) button(adding ? '키를 누르세요' : '+', `${label} 키 더하기`, wait(null), adding ? 'wait' : codes.length ? 'more' : 'more none');
+    return [l, row];
   }));
-  const k = (...a) => a.map((q) => keyName(settings.keys[q])).join(' ');
+  const k = (...a) => a.map((q) => keyNames(settings.keys[q])).join(a.length > 1 && a.some((q) => settings.keys[q].length > 1) ? ', ' : ' ');
   const rows = [[k('fwd', 'left', 'back', 'right'), '움직이기'], [k('run'), settings.runMode === 'toggle' ? '누를 때마다 달리기와 걷기 전환' : '누르는 동안 달리기'], [k('jump'), '점프. 벽 앞에서 앞으로 가며 누르면 기어올라 위에 올라서요'], [k('low'), '슬라이딩, 앉기'], [k('fire'), '쏘기'], [k('aim'), '조준'], [k('reload'), '재장전'], [k('swap'), '무기 바꾸기'], [k('gun1', 'gun2', 'fist', 'nade'), '주 무기, 보조 무기, 맨손, 투척물 들기'], [k('throw'), '투척물 바로 던지기'], [k('skill'), '영웅 스킬. 얼음 장벽은 쏘기로 세우고 조준으로 취소'], [k('cell'), `에너지 셀 (보호막 +${ITEMS.cell.amount})`], [k('bandage'), `붕대 (체력 +${ITEMS.bandage.amount})`]];
   $('help-keys').replaceChildren(...rows.flatMap(([a, b]) => { const t = document.createElement('dt'), d = document.createElement('dd'); t.textContent = a; d.textContent = b; return [t, d]; }));
   hintKeys();
 }
-$('keys-reset').addEventListener('click', () => { settings.keys = defaultKeys(); binding = null; save(); $('key-note').textContent = '처음 키로 되돌렸어요.'; drawKeys(); });
+$('keys-reset').addEventListener('click', () => { settings.keys = defaultKeys(); binding = bindOld = null; save(); $('key-note').textContent = '처음 키로 되돌렸어요.'; drawKeys(); });
 const drawRun = () => { for (const b of document.querySelectorAll('[data-run]')) b.setAttribute('aria-pressed', b.dataset.run === settings.runMode); };
 for (const b of document.querySelectorAll('[data-run]')) b.addEventListener('click', () => { settings.runMode = b.dataset.run; if (settings.runMode === 'toggle') settings.run = true; save(); drawRun(); drawKeys(); });
 drawRun();
@@ -475,7 +484,7 @@ function sync(dt) {
   if (sendTimer >= 1 / 30) { sendTimer = Math.min(sendTimer - 1 / 30, 1 / 30); tell(packState(++seq, clock(), player, vitals, life, stats.deaths, entered, bag.using, gun.w.id, { hero: settings.hero, round: roundSeen, again, phase: skill.phase, anchor: skill.anchor, loading: gun.reloading > 0, pouch: pouch.kind, hurt: (inj.arm > 0 ? PART.arm : 0) | (inj.leg > 0 ? PART.leg : 0) })); }
   if (pingTimer >= 1) { pingTimer = 0; tell({ t: 'q', ts: performance.now() }); }
   if (isHost) {
-    matchTimer -= dt; if (matchTimer <= 0 || sentPhase !== match.q) { matchTimer = 0.5; sentPhase = match.q; tell(packMatch(match)); }
+    matchTimer -= dt; if (matchTimer <= 0 || sentPhase !== match.q) { matchTimer = match.el > M.cap ? 0.15 : 0.5; sentPhase = match.q; tell(packMatch(match)); }
     resend -= dt;                                               // 먼저 도착해 버려진 소식이 있을 수 있어 2초마다 다시 알린다
     if (sentBullets !== settings.bullets || resend <= 0) { sentBullets = settings.bullets; resend = 2; fieldSent = null; tell({ t: 'c', b: sentBullets, m: mapId }); }
     const now = field.list.map((q) => q.id).join();
@@ -538,21 +547,24 @@ function onPhase() {
 }
 function startRound() {
   roundSeen = match.round; Object.assign(vitals, createVitals()); respawn(); clearField();
-  rs = freshRound(); coreSeen = false; zoneTick = 0; hurt = 0; hurtFrom = null; asked.clear(); freshShot = 0; emptyLock = false;
+  rs = freshRound(); coreSeen = capSeen = false; capWas = ''; zoneTick = 0; hurt = 0; hurtFrom = null; asked.clear(); freshShot = 0; emptyLock = false;
   if (report && report.r !== match.round) report = null;
   if (isHost) Object.assign(field, { list: [], timer: RULES.first, core: null });
 }
 function rematch() { if (match.ph === 'over' && !again) { again = true; sfx.pickup(); } }
 function runMatch(dt) {
   if (isHost) {
-    if (stepMatch(match, dt, { ready: [entered, remote.ready], dead: [vitals.hp <= 0, remote.hp <= 0 && remote.round === match.round], again: [again, remote.again] })) onPhase();
+    if (stepMatch(match, dt, { ready: [entered, remote.ready], dead: [vitals.hp <= 0, remote.hp <= 0 && remote.round === match.round], again: [again, remote.again],
+      at: [player, remote], life: [vitals.hp + vitals.shield, remote.hp + remote.shield] })) onPhase();
   } else if (match.ph === 'fight') match.el += dt; else match.t = Math.max(0, match.t - dt);
   if (!fighting()) { vitals.protect = 0.2; return; }
+  if (match.el >= M.cap && !capSeen) { capSeen = true; sfx.go(); toast(`중앙 점령전! 가운데 원을 ${M.capTime}초 먼저 차지하면 이겨요`); toastTimer = 4; }
+  const now = holder(match), key = `${now}${contested(match)}`; if (key !== capWas) { capWas = key; if (match.el >= M.cap && now >= 0) (now === side ? sfx.ready : sfx.no)(); }
   const core = field.list.some((q) => q.kind === 'core');
   if (core && !coreSeen) { sfx.ready(); toast('중앙에 강화 셀이 나왔어요'); }
   coreSeen = core;
   if (Math.abs(match.el - (M.hold - 5)) < dt / 2) toast('5초 뒤부터 구역이 좁아져요');
-  if (vitals.hp > 0 && Math.hypot(player.x, player.z) > zoneRadius(match.el, world.reach)) {
+  if (vitals.hp > 0 && outside(match, player, world.reach)) {
     if ((zoneTick -= dt) <= 0) { zoneTick = M.tick; takeHit(M.damage, null); if (vitals.hp <= 0) rs.by = '구역'; }
   } else zoneTick = Math.min(zoneTick, 0.3);
 }
@@ -955,6 +967,7 @@ function draw(alpha, dt, time) {
   const hand = started && skill.anchor && vitals.hp > 0 ? view.handPoint() : null;
   view.setWire(0, hand, skill.anchor); view.setWire(1, mode === 'duel' && remote.anchor && remote.hp > 0 ? [remote.x, remote.y + remote.h - 0.5, remote.z] : null, remote.anchor);
   view.showBarriers(barriers, time); view.setZone(mode === 'duel' && match.ph === 'fight' && match.el > M.hold - 15 ? zoneRadius(match.el, world.reach) : null, time);
+  view.setPoint(mode === 'duel' && match.ph === 'fight' && match.el > M.cap - 10 ? (match.el < M.cap ? 'soon' : contested(match) ? 'both' : holder(match) < 0 ? 'open' : holder(match) === side ? 'mine' : 'foe') : null, M.point, time);
   view.showClimb(running() && player.climbing, player.vault ? player.vault.k : null, sim, dt);
   view.showGhost(placing ? createWall(wallAim(), world.solids, true) : null, player.grounded);
   view.showArc(gun.w.thrown && pouch.ready && running() && vitals.hp > 0 ? path() : null);
@@ -988,7 +1001,7 @@ function hud(dt) {
   $('using').hidden = !bag.using;
   if (bag.using) { text('using-name', `${ITEMS[bag.using].name} 사용 중`); $('using-bar').style.width = `${(1 - bag.left / ITEMS[bag.using].time) * 100}%`; }
   const showInj = running() || mode !== 'duel'; $('inj-leg').hidden = !(showInj && inj.leg > 0); $('inj-arm').hidden = !(showInj && inj.arm > 0); if (inj.leg > 0) text('inj-leg', `다리 부상 ${inj.leg.toFixed(1)}초`); if (inj.arm > 0) text('inj-arm', `팔 부상 ${inj.arm.toFixed(1)}초`);
-  if (placing) { toast(touchMode ? '발사로 세우기, 조준으로 취소' : `${keyName(settings.keys.fire)}: 세우기, ${keyName(settings.keys.aim)}: 취소`); toastTimer = 0.3; }
+  if (placing) { toast(touchMode ? '발사로 세우기, 조준으로 취소' : `${keyName(settings.keys.fire[0])}: 세우기, ${keyName(settings.keys.aim[0])}: 취소`); toastTimer = 0.3; }
   toastTimer = Math.max(0, toastTimer - dt); $('toast').style.opacity = Math.min(1, toastTimer * 3);
   hurt = Math.max(0, hurt - dt * 1.6);
   $('hurt').style.opacity = Math.max(hurt * 0.8, vitals.hp > 0 && vitals.hp <= 35 ? 0.35 : 0);
@@ -1023,15 +1036,20 @@ function hud(dt) {
 // 라운드 상태, 준비 화면, 라운드 요약
 const mmss = (s) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`;
 function drawRound() {
-  const p = match.ph, big = $('banner'), left = M.hold - match.el, r = zoneRadius(match.el, world.reach), out = p === 'fight' && Math.hypot(player.x, player.z) > r;
+  const p = match.ph, big = $('banner'), left = M.hold - match.el, out = p === 'fight' && outside(match, player, world.reach);
   const no = match.score[0] + match.score[1] + ((p === 'end' || p === 'over') && match.winner >= 0 ? 0 : 1);      // 무승부는 같은 라운드를 다시 한다
-  text('round', p === 'wait' ? '상대를 기다리는 중' : p === 'fight' ? `라운드 ${no}, ${mmss(match.el)}${left > 0 && left < 15 ? `, ${Math.ceil(left)}초 뒤 구역 축소` : left <= 0 ? ', 구역이 좁아지는 중' : ''}` : `라운드 ${no}`);
-  $('outside').hidden = !out || vitals.hp <= 0;
+  text('round', p === 'wait' ? '상대를 기다리는 중' : p === 'fight' ? `라운드 ${no}, ${mmss(match.el)}${left > 0 && left < 15 ? `, ${Math.ceil(left)}초 뒤 구역 축소` : match.el >= M.end0 ? ', 추가 시간' : match.el >= M.cap ? `, ${Math.ceil(M.end0 - match.el)}초 남음` : match.el > M.cap - 15 ? `, ${Math.ceil(M.cap - match.el)}초 뒤 중앙 점령전` : left <= 0 ? ', 구역이 좁아지는 중' : ''}` : `라운드 ${no}`);
+  $('outside').hidden = !out || vitals.hp <= 0 || match.el >= M.cap;
+  const cap = p === 'fight' && match.el >= M.cap; $('capture').hidden = !cap;
+  if (cap) {
+    const h = holder(match); $('cap-me').style.width = `${Math.min(1, match.cap[side] / M.capTime) * 100}%`; $('cap-foe').style.width = `${Math.min(1, match.cap[1 - side] / M.capTime) * 100}%`;
+    text('cap-text', out ? '구역 밖이에요! 가운데 원으로 가세요' : contested(match) ? '둘 다 안에 있어요. 상대를 밀어내세요' : h === side ? '점령하는 중' : h >= 0 ? '상대가 점령하고 있어요!' : '가운데 원 안으로 들어가세요'); $('capture').classList.toggle('out', out);
+  }
   big.hidden = !(p === 'prep' || p === 'end' || p === 'over'); document.body.classList.toggle('resting', !big.hidden); if (big.hidden) return;
   const won = match.winner === side, foe = HEROES[remote.hero];
-  text('banner-top', p === 'prep' ? `라운드 ${no}` : p === 'over' ? (match.score[side] > match.score[1 - side] ? '대결에서 이겼어요!' : '대결에서 졌어요') : match.winner < 0 ? '동시에 쓰러졌어요' : won ? '라운드 승리' : '라운드 패배');
+  text('banner-top', p === 'prep' ? `라운드 ${no}` : p === 'over' ? (match.score[side] > match.score[1 - side] ? '대결에서 이겼어요!' : '대결에서 졌어요') : match.winner < 0 ? '동시에 쓰러졌어요. 점령전!' : won ? '라운드 승리' : '라운드 패배');
   big.dataset.won = p === 'prep' ? '' : p === 'over' ? match.score[side] > match.score[1 - side] : won;
-  text('banner-sub', p === 'prep' ? `${Math.ceil(match.t)}초 뒤 시작해요. 상대는 ${foe.name}, ${foe.kind}이에요. 무장을 고르세요.` : p === 'over' ? (again ? '상대의 답을 기다리는 중이에요.' : touchMode ? `${match.score[side]} 대 ${match.score[1 - side]}` : `${match.score[side]} 대 ${match.score[1 - side]}. Enter를 누르면 다시 해요.`) : why());
+  text('banner-sub', p === 'prep' ? match.tie ? `${Math.ceil(match.t)}초 뒤 바로 중앙 점령전이에요. 가운데 원을 먼저 차지하면 이겨요.` : `${Math.ceil(match.t)}초 뒤 시작해요. 상대는 ${foe.name}, ${foe.kind}이에요. 무장을 고르세요.` : p === 'over' ? (again ? '상대의 답을 기다리는 중이에요.' : touchMode ? `${match.score[side]} 대 ${match.score[1 - side]}` : `${match.score[side]} 대 ${match.score[1 - side]}. Enter를 누르면 다시 해요.`) : why());
   $('sum').hidden = p === 'prep' || !report;
   if (p === 'prep' || !report) return;
   const [taken, shots, hits, heads, healed, used, skillHits, , torso, arm, leg] = report.v, where = (h, t, a, l) => [['머리', h], ['몸통', t], ['팔', a], ['다리', l]].filter((q) => q[1]).map((q) => q.join(' ')).join(', ') || '-', pct = (a, b) => (b ? `${Math.round((a / b) * 100)}%` : '-');
@@ -1042,7 +1060,11 @@ function drawRound() {
 }
 let shownSum = '';
 function why() {
-  if (match.winner < 0) return '점수 없이 한 번 더 해요.';
+  if (match.winner < 0) return '둘 다 되살아나 중앙 점령전으로 승부를 내요.';
+  const mine = match.winner === side;
+  if (match.by === 'cap') return mine ? '중앙을 먼저 점령했어요.' : '상대가 중앙을 먼저 점령했어요.';
+  if (match.by === 'time') return mine ? '시간이 끝났을 때 중앙을 더 오래 지켰어요.' : '시간이 끝났을 때 상대가 중앙을 더 오래 지켰어요.';
+  if (match.by === 'life') return mine ? '추가 시간이 끝났을 때 체력이 더 많았어요.' : '추가 시간이 끝났을 때 상대의 체력이 더 많았어요.';
   if (match.winner === side) return `내 보호막 ${Math.ceil(vitals.shield)}, 체력 ${Math.ceil(vitals.hp)}이 남았어요.`;
   const by = rs.by === '구역' ? '구역 밖에서 쓰러졌어요.' : `${rs.by || '공격'}에 쓰러졌어요.`;
   return `${rs.lost ? '회복하던 중에 ' : ''}${by}${report && report.v[7] ? ` 상대는 ${report.v[7]}만큼 남아 있었어요.` : ''}`;

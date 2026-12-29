@@ -1,7 +1,7 @@
 // cooldown이 있으면 던진 뒤 그 시간(초)이 지나 다시 차고, 없으면 한 라운드(연습에서는 부활할 때까지)에 한 번뿐이다.
 // 직접 다치게 하는 장비(세열, 소이)는 1회성, 싸움을 돕는 장비(연막, 섬광, 최루)는 쿨타임으로 나눴다.
 // 투척 장비. 두 컴퓨터가 같은 계산을 하고, 피해와 효과는 각자 자기에게만 적용한다.
-import { lookDir, rayWorld } from './physics.js';
+import { RING_TOP, lookDir, rayWorld } from './physics.js';
 import { barrierUp, inIce, rayBarrier } from './skills.js';
 
 export const THROWS = {
@@ -18,7 +18,7 @@ export function createThrown(kind, pos, yaw, pitch, mine) {
   const d = lookDir(yaw, pitch).map((v) => v * THROW.speed); d[1] += THROW.up;
   return { kind, p: [...pos], v: d, age: 0, mine };
 }
-const inside = (solids, p) => solids.some((s) => [0, 1, 2].every((i) => p[i] + THROW.size > s.min[i] && p[i] - THROW.size < s.max[i])) || inIce(solids, p, THROW.size);
+const inside = (solids, p) => solids.some((s) => [0, 1, 2].every((i) => p[i] + THROW.size > s.min[i] && p[i] - THROW.size < s.max[i])) || inIce(solids, p, THROW.size) || (solids.ring && p[1] < RING_TOP && Math.hypot(p[0], p[2]) > solids.ring - THROW.size);
 
 // 터질 때가 되면 true
 export function stepThrown(g, solids, dt) {
@@ -33,9 +33,9 @@ export function stepThrown(g, solids, dt) {
     if (floor) { if (Math.abs(g.v[1]) < 1) g.v[1] = 0; g.v[0] *= 0.75; g.v[2] *= 0.75; }
   }
   const r = Math.hypot(g.p[0], g.p[2]);
-  if (solids.ring && r > solids.ring - THROW.size) {
+  if (solids.ring && r > solids.rim - THROW.size) {
     const nx = g.p[0] / r, nz = g.p[2] / r, out = g.v[0] * nx + g.v[2] * nz;
-    g.p[0] = nx * (solids.ring - THROW.size); g.p[2] = nz * (solids.ring - THROW.size);
+    g.p[0] = nx * (solids.rim - THROW.size); g.p[2] = nz * (solids.rim - THROW.size);
     if (out > 0) { g.v[0] -= nx * out * 1.4; g.v[2] -= nz * out * 1.4; }
   }
   return g.age >= k.fuse;

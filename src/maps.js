@@ -1,14 +1,14 @@
 // 맵 목록. 한쪽 절반(half)만 만들고 180도 돌려 반대쪽을 채우므로 양쪽이 늘 공평하다.
-// 상자: x, z 중심 / w, d 가로, 세로 / y 바닥 / h 높이 / c 재질 / edge: 위로 넘어갈 수 없는 벽
+// 상자: x, z 중심 / w, d 가로, 세로 / y 바닥 / h 높이 / c 재질 / edge: 맵의 가장 바깥 벽(위에 설 수는 있고 밖으로는 못 나감)
 import * as old from './map.js';
 import { solidsOf } from './physics.js';
 
 const turn = (b) => ({ ...b, x: -b.x, z: -b.z, side: 1 });
 const both = (list) => [...list.map((b) => ({ ...b, side: 0 })), ...list.map(turn)];
 const box = (c, x, z, w, d, h, y = 0, more) => ({ c, x, z, w, d, h, y, ...more });
-const frame = (x, z, h, c, floor) => [
+const frame = (x, z, h, c, floor, edge = true) => [
   box(floor, 0, 0, x * 2, z * 2, 1, -1),
-  ...[-1, 1].flatMap((s) => [box(c, s * (x + 0.5), 0, 1, z * 2 + 2, h, 0, { edge: true }), box(c, 0, s * (z + 0.5), x * 2, 1, h, 0, { edge: true })]),
+  ...[-1, 1].flatMap((s) => [box(c, s * (x + 0.5), 0, 1, z * 2 + 2, h, 0, { edge }), box(c, 0, s * (z + 0.5), x * 2, 1, h, 0, { edge })]),
 ];
 // (x, z)에서 (dx, dz) 방향으로 내려가는 계단
 const stairs = (c, x, z, dx, dz, width, height) => Array.from({ length: Math.round(height / 0.4) - 1 }, (_, i) =>
@@ -22,7 +22,7 @@ const mover = (axis, range, speed) => ({ move: { axis, range, speed } });
 const ruin = (x, z, d, h = 3.2, w = 1.4) => box('ruin', x, z, w, d, h);
 const gate = (x, z, d, w = 1.4) => box('ruin', x, z, w, d, 0.8, 2.4);              // 아래로 지나갈 수 있는 문 위쪽
 const colosseum = {
-  name: '콜로세움', trait: '좁은 지하 통로와 벽 윗길, 높낮이 싸움', theme: 'colosseum', ring: 18, reach: 18, core: 3.3, pads: both2([spot(9.9, 2.6)]), orbit: [17, 13],
+  name: '콜로세움', trait: '좁은 지하 통로와 벽 윗길, 높낮이 싸움', theme: 'colosseum', ring: 18, rim: 20.6, reach: 21, core: 3.3, pads: both2([spot(9.9, 2.6)]), orbit: [17, 13],
   boxes: [
     box('earth', 0, 0, 40, 40, 1, -1),
     box('wood', 0, 0, 16.4, 2.2, 0.35, 2.95),                                       // 가운데 다리
@@ -47,7 +47,7 @@ const colosseum = {
 const canyon = {
   name: '붉은 협곡', trait: '넓은 개활지, 먼 거리 싸움', theme: 'canyon', reach: 41, core: 3.2, pads: both2([spot(3.2, -2.5)]), orbit: [27, 15],
   boxes: [
-    ...frame(24, 34, 9, 'rock', 'dust'),
+    ...frame(24, 34, 9, 'rock', 'dust', 'sheer'),
     box('train', 0, 0, 3, 12, 3.2),
     ...both([
       box('rock', 0, 25.5, 7, 1.6, 2.6), box('rock', -10, 20, 5, 2.4, 2.4), box('rock', 11, 19, 3, 3, 1.5),
@@ -62,16 +62,16 @@ const canyon = {
 };
 
 const neon = {
-  name: '네온 골목', trait: '좁은 길과 많은 엄폐물, 근접전', theme: 'neon', reach: 26, core: 2.6, pads: both2([spot(0, 3.4)]), orbit: [13, 15],
+  name: '네온 골목', trait: '좁은 길과 많은 엄폐물, 근접전', theme: 'neon', reach: 28, core: 2.6, pads: both2([spot(0, 3.4)]), orbit: [13, 15],
   boxes: [
     ...frame(15, 22, 8, 'facade', 'asphalt'),
     box('kiosk', 0, 0, 2.4, 2.4, 2.6),
     ...both([
-      box('facade', -6.5, 9, 5, 8, 6, 0, { edge: true }), box('facade', 6, 10, 4, 9, 6, 0, { edge: true }),
-      box('metal', 0, 17.2, 5, 0.8, 2.4), box('metal', 1.8, 7, 2.4, 1.2, 1.3), box('kiosk', -2.6, 11, 1.6, 1.4, 2.3), box('crate', 2.4, 13.6, 1.4, 1.4, 1.2),
+      box('facade', -6.5, 9, 5, 8, 6), box('facade', 6, 10, 4, 9, 6),                      // 지붕에도 올라갈 수 있다
+      box('metal', 0, 17.2, 5, 0.8, 2.4), box('metal', 1.8, 7, 2.4, 1.2, 1.3), box('kiosk', -2.6, 11, 1.6, 1.4, 2.7), box('crate', 2.4, 13.6, 1.4, 1.4, 1.2),
       box('kiosk', 14, 10, 1.6, 3, 2.3), box('crate', 9.8, 6.4, 1.4, 1.4, 1.2), box('metal', 11.2, 15.5, 3, 0.8, 1.3),
       box('metal', -13.4, 8, 2, 4, 1.3), box('crate', -10.2, 12.6, 1.5, 1.5, 1.2), box('metal', -11, 2, 3.2, 1.1, 1.3),
-      box('kiosk', 7.5, 2.4, 1.4, 2.6, 2.3), box('crate', -5, 2, 1.4, 1.4, 1.2),
+      box('kiosk', 7.5, 2.9, 1.4, 2.6, 2.7), box('crate', -5, 2, 1.4, 1.4, 1.2),
     ]),
   ],
   spawns: spawnPair(20),
@@ -81,7 +81,7 @@ const neon = {
 };
 
 const island = {
-  name: '하얀 섬마을', trait: '지붕과 다리, 높낮이 싸움', theme: 'island', reach: 30, core: 3.2, pads: both2([spot(7, 3)]), orbit: [18, 15],
+  name: '하얀 섬마을', trait: '지붕과 다리, 높낮이 싸움', theme: 'island', reach: 33, core: 3.2, pads: both2([spot(7, 3)]), orbit: [18, 15],
   boxes: [
     ...frame(18, 25, 4.5, 'plaster', 'tile'),
     box('wood', 0, 0, 26, 2.8, 0.4, 2.8), box('plaster', 0, 0, 2.4, 2.4, 2.8),
@@ -99,9 +99,9 @@ const island = {
     { ...spot(0, -8.5), ...mover('x', 2, 1.1), armed: true }, { ...spot(9, -13, 3.2), ...mover('x', 2, 0.9), armed: true }, spot(-3, -15), spot(15.5, 0, 3.2)],
 };
 
-const yard = { name: '훈련 경기장', trait: '상자와 단상이 있는 기본 맵', theme: 'yard', reach: 33, core: 4.5, pads: both2([spot(-12.7, 11)]), orbit: [19, 12],
+const yard = { name: '훈련 경기장', trait: '상자와 단상이 있는 기본 맵', theme: 'yard', reach: 35, core: 4.5, pads: both2([spot(-12.7, 11)]), orbit: [19, 12],
   boxes: old.boxes, spawns: old.spawns, items: old.itemSpots, targets: old.targetSpots };
 
 export const MAPS = { colosseum, canyon, neon, island, yard };
-for (const m of Object.values(MAPS)) { m.solids = solidsOf(m.boxes, m.ring); m.solids.pads = m.pads; }
+for (const m of Object.values(MAPS)) { m.solids = solidsOf(m.boxes, m.ring, m.rim); m.solids.pads = m.pads; }
 export const isMap = (id) => typeof id === 'string' && Object.hasOwn(MAPS, id);

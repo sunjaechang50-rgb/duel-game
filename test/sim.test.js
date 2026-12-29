@@ -42,7 +42,7 @@ test('무작위로 움직여도 벽에 끼거나 밖으로 나가지 않는다',
     for (let n = 0; n < 6000; n++) {
       if (n % 25 === 0) { p.yaw += (r() - 0.5) * 2; i = { fwd: r() < 0.8 ? 1 : -1, side: Math.round(r() * 2 - 1), low: r() < 0.3 }; }
       stepPlayer(p, { ...i, jump: r() < 0.03, lowPress: i.low && n % 25 === 0 }, solids);
-      assert(Math.abs(p.x) < 18 && Math.abs(p.z) < 28 && p.y >= 0, `밖 ${p.x},${p.y},${p.z}`);
+      assert(Math.abs(p.x) < 19 && Math.abs(p.z) < 29 && p.y >= 0, `밖 ${p.x},${p.y},${p.z}`);
       assert(!blocked(solids, p.x, p.y + 1e-6, p.z, p.h - 2e-6), `끼임 ${p.x},${p.y},${p.z}`);
     }
   }

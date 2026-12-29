@@ -19,7 +19,7 @@ function course(slideJump) {
   const p = createPlayer({ x: 12, y: 0, z: 20, yaw: 0 }); let low = false, onLast = false;
   for (let i = 0; i < 10 / DT && p.z > -24; i++) {
     const jump = (p.z < 11.6 && p.z > 11.3) || (p.z < -11.45 && p.z > -12);
-    const want = (p.z < 5 && p.z > -1.5) || (slideJump && p.z < -9.5 && p.z > -11.45);
+    const want = (p.z < 5 && p.z > -1.5) || (slideJump && p.z < -10.7 && p.z > -11.45);
     stepPlayer(p, { fwd: 1, side: 0, jump, low: want, lowPress: want && !low }, solids); low = want;
     if (p.z < -19 && p.z > -21.5 && p.y >= 2) onLast = true;
   }

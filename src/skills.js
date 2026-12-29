@@ -1,6 +1,6 @@
 // 영웅 3명과 스킬. 이름, 무장 조합, 스킬 수치는 모두 여기서 고친다.
 // 영웅은 한 대결 동안 고정하고, 두 무장은 라운드 준비 시간에 바꾼다. 주 무기 6종은 한 번씩만 나온다.
-import { lookDir, rayBox, rayWorld } from './physics.js';
+import { RING_TOP, lookDir, rayBox, rayWorld } from './physics.js';
 
 export const HEROES = {
   swift: { name: '제비', kind: '기동형', skill: 'wire', color: 0x4fb7e8, tip: '위로 빠져 회복하고, 다른 각도에서 다시 들어가요.',
@@ -85,6 +85,7 @@ export function createWall(q, solids, mine) {
   for (let i = 0; i < k.n; i++) {
     const o = (i - (k.n - 1) / 2) * k.w, x = q.x + Math.cos(q.yaw) * o, z = q.z - Math.sin(q.yaw) * o, from = q.y + 1.2;
     if (solids.some((s) => x > s.min[0] && x < s.max[0] && z > s.min[2] && z < s.max[2] && from > s.min[1] && from < s.max[1])) continue;      // 맵의 벽 속에는 세우지 않는다
+    if (solids.ring && from < RING_TOP && Math.hypot(x, z) > solids.ring) continue;
     const down = rayWorld([x, from, z], [0, -1, 0], solids);
     list.push({ id: q.id + i, i, x, y: down && down.t < 4 ? from - down.t : q.y, z, yaw: q.yaw, hp: k.hp, age: 0, mine });
   }

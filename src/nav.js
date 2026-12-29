@@ -1,15 +1,16 @@
 // AI가 맵에서 길을 찾는 지도. 1m 간격으로 설 수 있는 자리를 모두 찾아 걷기, 오르기, 뛰어내리기로 잇는다.
-import { P, blocked } from './physics.js';
+import { P, RING_TOP, blocked } from './physics.js';
 
 const S = P.stand, HALF = P.half;
 export function createNav(world) {
   const { solids } = world, nodes = [], at = new Map(), key = (i, j) => i * 1000 + j, R = world.ring || 0;
-  const span = Math.ceil(world.reach) + 1, inside = (x, z) => (R ? Math.hypot(x, z) < R - 0.6 : true);
+  const span = Math.ceil(world.reach) + 1, inside = (x, z) => { const r = Math.hypot(x, z); return !R || r < R - 0.6 || (r > R - 0.2 && r < solids.rim - 0.6); };
   const open = (x, y, z) => !blocked(solids, x, y + 0.02, z, S);
   for (let i = -span; i <= span; i++) for (let j = -span; j <= span; j++) {
     if (!inside(i, j)) continue;
     const tops = new Set();
     for (const s of solids) if (i + HALF > s.min[0] && i - HALF < s.max[0] && j + HALF > s.min[2] && j - HALF < s.max[2] && s.max[1] < 7) tops.add(Math.round(s.max[1] * 100) / 100);
+    if (R && Math.hypot(i, j) > R - 0.4) { tops.clear(); tops.add(RING_TOP); }
     for (const y of tops) if (open(i, y, j)) { const n = { id: nodes.length, x: i, y, z: j, to: [] }; nodes.push(n); (at.get(key(i, j)) || at.set(key(i, j), []).get(key(i, j))).push(n); }
   }
   // 계단처럼 조금씩 오르내리며 걸어갈 수 있는지 따라가 본다

@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { DT, P, blocked, createPlayer, eyeY, solidsOf, stepPlayer } from '../src/physics.js';
 import { HEROES, SKILLS, createSkill, createWall, inIce, startSkill, stepSkill, wallSpot } from '../src/skills.js';
-import { M, createMatch, packMatch, receiveMatch, stepMatch, zoneRadius } from '../src/match.js';
+import { M, contested, createMatch, holder, outside, packMatch, receiveMatch, stepMatch, zoneRadius } from '../src/match.js';
 import { trace } from '../src/combat.js';
 import { MAPS } from '../src/maps.js';
 import { WEAPONS } from '../src/weapons.js';
@@ -51,11 +51,13 @@ test('얼음 장벽: 투척물을 막고, 얼음 위에 설 수 있으며, 솟�
   const top = createPlayer({ x: 0, y: 4, z: -2.2, yaw: 0 }); for (let i = 0; i < 120; i++) stepPlayer(top, { fwd: 0, side: 0 }, solids); assert.equal(top.y, SKILLS.wall.h); assert(top.grounded);
   const mid = createPlayer({ x: 0.3, y: 0, z: -2.4, yaw: 0 }); stepPlayer(mid, { fwd: 0, side: 0 }, solids); assert(!inIce(solids, [mid.x, 0.9, mid.z], P.half - 0.02)); assert(blastDamage([0, 0.3, -4], { x: 0, y: 0, z: 0, h: 1.8 }, solids) === 0);
 });
-test('라운드: 준비, 싸움, 결과를 거쳐 5번 먼저 이기면 끝나고, 동시에 쓰러지면 다시 한다', () => {
+test('라운드: 준비, 싸움, 결과를 거쳐 5번 먼저 이기면 끝나고, 동시에 쓰러지면 점령전으로 다시 가린다', () => {
   const m = createMatch(), on = { ready: [true, true], dead: [false, false], again: [false, false] };
   const run = (sec, o = {}) => { const out = []; for (let t = 0; t < sec; t += DT) { const e = stepMatch(m, DT, { ...on, ...o }); if (e) out.push(e); } return out; };
   assert.deepEqual(run(1, { ready: [true, false] }), []); assert.deepEqual(run(1), ['prep']); assert.deepEqual(run(M.prep), ['fight']);
   assert.deepEqual(run(1, { dead: [true, true] }), ['end']); assert.deepEqual(m.score, [0, 0]); assert.equal(m.winner, -1);
+  run(M.end + 0.1); assert(m.tie && m.ph === 'prep' && m.t <= M.tiePrep); run(M.tiePrep); assert(m.ph === 'fight' && m.el >= M.cap); run(0.5, { dead: [true, true] }); run(M.end + M.tiePrep + 0.2); assert(m.tie); run(0.5, { dead: [false, true] }); assert.deepEqual(m.score, [1, 0]); m.score = [0, 0]; m.ph = 'end'; m.t = 0; m.winner = 0;
+  run(M.prep + 0.1); assert(!m.tie && m.el < 1);  m.ph = 'end'; m.t = M.end; m.winner = 0;
   for (let i = 1; i <= 5; i++) { run(M.end + M.prep + 0.2); assert.equal(m.ph, 'fight'); run(0.5, { dead: [false, true] }); assert.deepEqual(m.score, [i, 0]); }
   assert.deepEqual(run(M.end + 1), ['over']); assert.deepEqual(run(3, { again: [true, false] }), []); assert.deepEqual(run(1, { again: [true, true] }), ['prep']); assert.deepEqual(m.score, [0, 0]);
 });
@@ -63,8 +65,8 @@ test('손님은 순서가 뒤바뀐 옛 라운드 소식과 이상한 값을 버
   const h = createMatch(), g = createMatch(); Object.assign(h, { ph: 'prep', q: 1, round: 1, t: 8 }); const old = packMatch(h); assert(receiveMatch(g, old));
   Object.assign(h, { ph: 'fight', q: 2 }); assert(receiveMatch(g, packMatch(h))); assert(!receiveMatch(g, old)); assert.equal(g.ph, 'fight'); assert(!receiveMatch(g, { ...packMatch(h), q: 9, s: [99, 0] })); assert.equal(g.q, 2);
 });
-test('구역은 40초부터 좁아져 115초에 사라진다', () => {
-  assert.equal(zoneRadius(39, 30), 30); assert(zoneRadius(60, 30) < 30 && zoneRadius(60, 30) > M.small); assert.equal(Math.round(zoneRadius(80, 30)), M.small); assert.equal(zoneRadius(120, 30), 0);
+test('구역은 40초부터 좁아지고, 추가 시간에는 점령 구역까지만 좁아진다', () => {
+  assert.equal(zoneRadius(39, 30), 30); assert(zoneRadius(60, 30) < 30 && zoneRadius(60, 30) > M.small); assert.equal(Math.round(zoneRadius(80, 30)), M.small); assert.equal(zoneRadius(M.end0, 30), M.small); assert.equal(zoneRadius(200, 30), M.point);
 });
 test('강화 셀은 중앙에 하나만 나오고, 늘어난 보호막은 저절로 다시 차지 않는다', () => {
   const f = createField(); let n = 0; for (let t = 0; t < 60; t += 0.1) n += stepCore(f, { x: 0, y: 1, z: 0 }, 25, 35, 0.1); assert.equal(n, 1);
@@ -91,4 +93,16 @@ test('와이어: 옆으로 달리다 걸면 휘어서 날아가고, 놓으면 �
   assert(Math.max(...straight.at.map((q) => Math.abs(q[0]))) < 0.1);
   const far = Math.max(...swing.at.map((q) => q[0])), last = swing.at.at(-1); assert(far > 5, `${far}`); assert(last[0] < far - 1 && last[1] < -20, `${last}`);      // 옆으로 나갔다가 기둥을 돌아 되돌아온다
   assert.deepEqual(let1.out[0], let1.out[1]); assert(Math.hypot(...let1.out[1]) > 10);
+});
+
+test('막판 점령전: 혼자 8초 지키면 이기고, 둘 다 있으면 멈추고, 시간이 끝나면 더 지킨 쪽이 이긴다. 비기는 일이 없다', () => {
+  const IN = { x: 1, z: 1 }, OUT = { x: 9, z: 0 }, fresh = (el) => Object.assign(createMatch(), { ph: 'fight', round: 1, q: 5, el });
+  const go = (m, sec, at, life = [100, 100]) => { for (let t = 0; t < sec; t += DT) if (stepMatch(m, DT, { ready: [true, true], dead: [false, false], again: [false, false], at, life })) return true; return false; };
+  let m = fresh(M.cap - 5); assert(!go(m, 4.9, [IN, OUT])); assert.deepEqual(m.cap, [0, 0]);
+  m = fresh(M.cap); assert(!go(m, 5, [IN, OUT])); assert.equal(holder(m), 0); assert(!go(m, 5, [IN, IN])); assert(contested(m) && Math.abs(m.cap[0] - 5) < 0.05); assert(!go(m, 7, [OUT, IN])); assert(go(m, 1.1, [OUT, IN])); assert.equal(m.winner, 1); assert.equal(m.by, 'cap'); assert.deepEqual(m.score, [0, 1]);
+  m = fresh(M.cap); go(m, 3, [IN, OUT]); go(m, 2, [OUT, IN]); assert(go(m, 30, [OUT, OUT])); assert.equal(m.by, 'time'); assert.equal(m.winner, 0); assert(m.el < M.end0 + 0.1);
+  m = fresh(M.cap); assert(!go(m, 40, [IN, IN])); assert(go(m, 1.1, [OUT, IN])); assert.equal(m.winner, 1); assert.equal(m.by, 'time');
+  m = fresh(M.cap); assert(go(m, 61, [IN, IN], [90, 120])); assert.equal(m.winner, 1); assert.equal(m.by, 'life');
+  const g = createMatch(); m = fresh(M.cap); go(m, 2, [IN, OUT]); assert(receiveMatch(g, JSON.parse(JSON.stringify(packMatch(m))))); assert.equal(holder(g), 0); assert(Math.abs(g.cap[0] - 2) < 0.05); receiveMatch(g, { ...packMatch(m), c: [99, 'a'], i: 9 }); assert.deepEqual(g.cap, [0, 0]); assert.equal(g.inside, 0);
+  assert(outside(fresh(M.cap + 1), OUT, 30) && !outside({ ...fresh(M.cap + 1), tie: true }, OUT, 30) && outside({ ...fresh(M.cap + 7), tie: true }, OUT, 30));
 });

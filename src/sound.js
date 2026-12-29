@@ -104,6 +104,8 @@ export const sfx = {
   hook() { hiss(0.5, 0.22, 'bandpass', 1500, 0, 3200); tone(0.35, 0.16, 'square', 420, 900); },
   chain() { for (let i = 0; i < 6; i++) hiss(0.35, 0.04, 'highpass', 3600, i * 0.045); tone(0.5, 0.25, 'sine', 140, 60); },
   tick(k) { tone(0.32 + k * 0.2, 0.06, 'square', 1500 + k * 700, 1400 + k * 700); },
+  frost() { hiss(0.6, 0.6, 'highpass', 2400); tone(0.35, 0.5, 'triangle', 900, 120); tone(0.4, 0.35, 'sine', 160, 50); },
+  coat() { hiss(0.32, 0.6, 'bandpass', 1200, 0, 4200); tone(0.22, 0.5, 'triangle', 340, 980); },
   shatter() { hiss(0.5, 0.45, 'highpass', 1800); tone(0.2, 0.3, 'triangle', 700, 160); },
   pad() { tone(0.35, 0.28, 'triangle', 220, 760); hiss(0.25, 0.2, 'bandpass', 900); },
   core() { for (const [i, f] of [440, 660, 880, 1320].entries()) tone(0.24, 0.22, 'triangle', f, f, i * 0.07); },

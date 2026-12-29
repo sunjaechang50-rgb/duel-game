@@ -32,7 +32,7 @@ function createFists() {
   g.userData = { mag, bolt, muzzle: -0.2, sightY: 0, support: [0, 0, 0], arms, swoosh }; return g;
 }
 // 손에 든 투척물. setKind로 종류에 맞는 색을 칠한다
-export const THROW_COLOR = { frag: 0x5c6b3a, smoke: 0x9aa3a8, flash: 0xdfe5e8, tear: 0x7fae5a, fire: 0xc8503a };
+export const THROW_COLOR = { frag: 0x5c6b3a, smoke: 0x9aa3a8, flash: 0xdfe5e8, tear: 0x7fae5a, fire: 0xc8503a, sonar: 0x35e0b4 };
 function createNade(hands) {
   const g = new THREE.Group(), shell = new THREE.MeshStandardMaterial({ color: THROW_COLOR.frag, roughness: 0.55, metalness: 0.2 }), steel = new THREE.MeshStandardMaterial({ color: 0x868e94, roughness: 0.6, metalness: 0.5 }), none = () => { const q = new THREE.Group(); g.add(q); return q; }, mag = none(), bolt = none(); mag.userData.y = bolt.userData.z = 0;
   const add = (geo, m, x, y, z, rx = 0, rz = 0) => { const q = new THREE.Mesh(geo, m); q.position.set(x, y, z); q.rotation.set(rx, 0, rz); g.add(q); return q; };

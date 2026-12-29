@@ -5,7 +5,7 @@ import { RING_TOP, lookDir, rayBox, rayWorld } from './physics.js';
 export const HEROES = {
   swift: { name: '제비', kind: '기동형', skill: 'wire', color: 0x4fb7e8, tip: '위로 빠져 회복하고, 다른 각도에서 다시 들어가요.',
     loads: [{ name: '근접 습격', primary: 'shotgun', secondary: 'pistol', throwable: 'smoke' }, { name: '고지 견제', primary: 'dmr', secondary: 'pistol', throwable: 'flash' }] },
-  guard: { name: '돌담', kind: '수비형', skill: 'wall', color: 0xd9a441, tip: '벽 뒤에서 회복 시간을 벌고, 상대가 올 길을 정해요.',
+  guard: { name: '돌담', kind: '수비형', skill: 'coat', color: 0xd9a441, tip: '얼음을 두르고 먼저 맞붙어요. 깨질 때 상대가 가까이 있으면 다치고 느려져요.',
     loads: [{ name: '진지 사수', primary: 'lmg', secondary: 'pistol', throwable: 'tear' }, { name: '길목 저격', primary: 'sniper', secondary: 'revolver', throwable: 'fire' }] },
   rush: { name: '번개', kind: '돌진형', skill: 'dash', color: 0xe0574f, tip: '회복 소리가 들리면 파고들어 끊어요.',
     loads: [{ name: '몰아치기', primary: 'smg', secondary: 'revolver', throwable: 'flash' }, { name: '정면 압박', primary: 'ar', secondary: 'pistol', throwable: 'frag' }] },
@@ -20,22 +20,25 @@ export const isHero = (id) => typeof id === 'string' && Object.hasOwn(HEROES, id
 
 // windup은 상대가 보고 대처할 수 있는 준비 시간(초)
 export const SKILLS = {
-  wire: { name: '와이어', role: '26m 안의 벽이나 지붕에 줄을 걸어요. 달리던 속도에 당기는 힘이 더해져 휘어 날아가고, 점프로 놓으면 그대로 날아가요. 맞으면 끊겨요.', cooldown: 14, windup: 0.2, min: 3, range: 26, pull: 27, top: 20, sag: 0.6, slack: 1.2, time: 2.7 },
-  // 얼음 기둥 n개. w 폭, d 두께, h 높이, hp는 기둥 하나의 내구도
+  wire: { name: '와이어', role: '26m 안의 벽이나 지붕에 줄을 걸어요. 달리던 속도에 당기는 힘이 더해져 휘어 날아가고, 점프로 놓으면 그대로 날아가요. 맞으면 끊겨요.', cooldown: 14, windup: 0.2, min: 3, range: 26, pull: 27, top: 20, sag: 0.5, slack: 1.2, time: 2.7 },
+  // ice 임시 보호막. radius, damage, slow, k는 깨질 때의 냉기 충격, hitSlow, hitK는 첫 공격의 둔화(k는 속도 배율). 쿨타임은 얼음이 덮인 순간부터 잰다
+  coat: { name: '얼음 코팅', role: '6초 동안 얼음이 몸을 덮어 피해를 40까지 먼저 막아요. 깨지면 4.5m 안의 상대가 15 피해를 받고 1.5초 동안 느려져요. 덮인 동안 처음 맞힌 상대도 1.2초 동안 느려져요.', cooldown: 25, windup: 0.4, time: 6, ice: 40, radius: 4.5, damage: 15, slow: 1.5, k: 0.75, hitSlow: 1.2, hitK: 0.8 },
+  // 지금은 이 스킬을 쓰는 영웅이 없다(v12까지 돌담의 스킬). 얼음 기둥 n개. w 폭, d 두께, h 높이, hp는 기둥 하나의 내구도
   wall: { name: '얼음 장벽', role: '두꺼운 얼음 기둥 5개를 순식간에 세워요. 사람, 총알, 투척물을 모두 막고, 기둥마다 따로 부서져요. 자리를 미리 보고, 쏘기로 세우거나 조준으로 취소해요.', cooldown: 18, windup: 0.15, n: 5, w: 1.05, d: 0.8, h: 2.8, hp: 115, time: 7, ahead: 2.2, far: 9 },
-  dash: { name: '돌진', role: '잠깐 웅크렸다가 5m를 돌진하며 보호막을 20 채워요. 피해는 없지만, 부딪힌 상대는 느려지고 회복이 끊겨요.', cooldown: 12, windup: 0.18, dist: 5, speed: 22, slow: 1.2, shield: 20 },
-  cloak: { name: '은신', role: '3.5초 동안 모습이 거의 투명해지고 발소리가 사라져요. 쏘거나 때리거나 던지면 풀리고, 펄스에 걸려도 풀려요.', cooldown: 16, windup: 0.25, time: 3.5 },
-  pulse: { name: '음파 탐지', role: '14m 안의 상대를 2초 동안 벽 너머로도 정확히 보여 줘요. 상대도 들켰다는 걸 알아요.', cooldown: 15, windup: 0.3, range: 14, time: 2 },
+  dash: { name: '돌진', role: '잠깐 웅크렸다가 바라보는 쪽으로 5m를 돌진하며 보호막을 20 채워요. 위를 보고 쓰면 위로도 솟아올라요. 피해는 없지만, 부딪힌 상대는 느려지고 회복이 끊겨요.', cooldown: 12, windup: 0.18, dist: 5, speed: 22, steep: 1, slow: 1.2, shield: 20 },
+  cloak: { name: '은신', role: '0.8초 준비한 뒤 3.5초 동안 거의 투명해지고 발소리가 사라져요. 대신 조금 느려져요. 쏘거나 때리거나 던지면 풀리고, 음파에 걸려도 풀려요.', cooldown: 16, windup: 0.8, time: 3.5, move: 0.82 },
+  pulse: { name: '음파 탐지', role: '음파 수류탄을 던져요. 닿은 자리에서 10m 안의 상대를 2초 동안 벽 너머로도 정확히 보여 줘요. 상대도 들켰다는 걸 알아요.', cooldown: 15, windup: 0.3, range: 10, time: 2 },
   // width 갈고리가 닿는 폭, pull 끌려오는 속도와 시간, near 이보다 가까이는 끌지 않음, slow 끌려온 뒤 느려지는 시간
   hook: { name: '갈고리', role: '앞으로 12m 갈고리를 쏴요. 맞은 상대를 끌어오고 0.8초 동안 거의 못 움직이게 해요. 와이어, 돌진, 은신도 끊어요.', cooldown: 15, windup: 0.25, range: 12, width: 0.55, pull: 15, time: 0.28, near: 2.2, slow: 0.8, hold: 0.25 },
 };
 export const HOOKED = 0.25;                                      // 갈고리에 맞은 뒤의 속도 배율
 // 스킬을 쓰느라 쏠 수 없는 동안
-export const casting = (s) => !!s.phase && s.kind !== 'wire' && s.kind !== 'cloak' && !(s.phase === 'go' && (s.kind === 'hook' || s.kind === 'pulse'));
+export const casting = (s) => (s.phase === 'wind' ? s.kind !== 'wire' : s.phase === 'go' && s.kind === 'dash');
+export const coated = (s) => s.kind === 'coat' && s.phase === 'go';
 export const cloaked = (s) => s.kind === 'cloak' && s.phase === 'go';
 export const SLOWED = 0.55;                                      // 돌진에 맞았을 때의 속도 배율
 
-export const createSkill = (kind) => ({ kind, cd: 0, phase: null, t: 0, anchor: null, dir: null, len: 0, stuck: 0, bumped: false });
+export const createSkill = (kind) => ({ kind, cd: 0, phase: null, t: 0, anchor: null, dir: null, up: 0, struck: false, len: 0, stuck: 0, bumped: false });
 
 // 'ok' | 'cd'(쿨타임) | 'far'(걸 곳이 없음) | 'air'(공중에서는 못 세움) | 'busy'
 export function startSkill(s, p, eye, solids) {
@@ -47,7 +50,7 @@ export function startSkill(s, p, eye, solids) {
     if (!h || h.t > k.range || h.t < k.min) return 'far';
     s.anchor = eye.map((v, i) => v + d[i] * h.t);
   } else if (s.kind === 'wall') { if (!p.grounded) return 'air'; }
-  else if (s.kind === 'dash') s.dir = [-Math.sin(p.yaw), -Math.cos(p.yaw)];              // 방향은 준비할 때 정해져서 옆으로 피할 수 있다
+  else if (s.kind === 'dash') { const a = p.pitch > 0.15 ? Math.min(k.steep, p.pitch) : 0, c = Math.cos(a); s.dir = [-Math.sin(p.yaw) * c, -Math.cos(p.yaw) * c]; s.up = Math.sin(a); }              // 방향은 준비할 때 정해져서 옆으로 피할 수 있다
   s.cd = k.cooldown; s.phase = 'wind'; s.t = k.windup; s.bumped = false;
   return 'ok';
 }
@@ -61,16 +64,17 @@ export function stepSkill(s, p, dt, cut = false) {
   if (cut && (s.kind === 'wire' || s.kind === 'cloak' || s.kind === 'hook')) { end(); return out; }
   s.t -= dt;
   if (s.phase === 'wind') {
-    out.scale = s.kind === 'dash' ? 0.4 : 1;
+    out.scale = s.kind === 'dash' ? 0.4 : s.kind === 'cloak' ? k.move : 1;
     if (s.t > 0) return out;
     if (s.kind === 'wall') { end(); return out; }
-    s.phase = 'go'; s.t = s.kind === 'dash' ? k.dist / k.speed : s.kind === 'hook' ? k.hold : s.kind === 'pulse' ? 0.4 : k.time; s.len = Infinity; s.stuck = 0; out.event = 'go';
+    s.phase = 'go'; s.t = s.kind === 'dash' ? k.dist / k.speed : s.kind === 'hook' ? k.hold : s.kind === 'pulse' ? 0.4 : k.time; s.len = Infinity; s.stuck = 0; out.event = 'go'; if (s.kind === 'coat') { s.cd = k.cooldown; s.struck = false; }
     if (s.kind === 'wire' && p.grounded) p.vy = 4.5;            // 땅에서 걸면 가볍게 발을 뗀다. 달리던 속도는 그대로 남는다
   }
-  if (s.kind === 'cloak' || s.kind === 'pulse' || s.kind === 'hook') { if (s.t <= 0) end(); return out; }
+  if (s.kind === 'cloak') out.scale = k.move;
+  if (s.kind === 'cloak' || s.kind === 'pulse' || s.kind === 'hook' || s.kind === 'coat') { if (s.t <= 0) end(); return out; }
   if (s.kind === 'dash') {
-    if (s.t <= 0 || s.bumped) { p.vx = s.dir[0] * 6; p.vz = s.dir[1] * 6; end(); return out; }
-    out.force = [s.dir[0] * k.speed, null, s.dir[1] * k.speed];
+    if (s.t <= 0 || s.bumped) { p.vx = s.dir[0] * 6; p.vz = s.dir[1] * 6; if (s.up) p.vy = Math.min(p.vy, s.up * 5); end(); return out; }
+    out.force = [s.dir[0] * k.speed, s.up ? s.up * k.speed : null, s.dir[1] * k.speed];
     return out;
   }
   // 줄은 짧아지기만 하고, 조금(slack) 늘어나는 탄력이 있다. 실제 움직임은 stepPlayer가 지금 속도, 당기는 힘, 중력을 더해 계산한다

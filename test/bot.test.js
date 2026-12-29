@@ -18,7 +18,7 @@ export function fight(map, heroes, levels, seed, rounds = 1, limit = 165) {
     if (d.t === 'x' && d.k === 'wall') { barriers.push(...createWall(d.b, world.solids, false)); return; }
     if (d.t === 'b') { const b = barriers.find((q) => q.id === d.id); if (b) b.hp -= d.d; return; }
     if (d.t === 'p') { const kind = takeItem(field, d.id); if (kind) bots[i].receive({ t: 'g', kind }); return; }
-    if (d.t === 'n') { thrown.push(createThrown(d.k, d.p, d.a[0], d.a[1], true)); return; }
+    if (d.t === 'n') { thrown.push(Object.assign(createThrown(d.k, d.p, d.a[0], d.a[1], true, d.c === 1), { by: i })); return; }
     o.receive(d);
   };
   for (const i of [0, 1]) bots.push(createBot({ world, hero: heroes[i], level: levels[i], side: i, say: say(i), rand, env: { zones: () => zones, barriers: () => barriers, items: () => field.list } }));
@@ -29,7 +29,7 @@ export function fight(map, heroes, levels, seed, rounds = 1, limit = 165) {
     if (e) { if (e === 'prep') { field.list = []; barriers.length = zones.length = thrown.length = 0; } if (e === 'end') { tally.len.push(m.el); tally.by = [...(tally.by || []), m.by]; if (m.winner >= 0) tally.wins[m.winner]++; r++; } for (const b of bots) b.receive(packMatch(m)); } else if (m.el > M.cap && (sent -= DT) <= 0) { sent = 0.15; for (const b of bots) b.receive(packMatch(m)); }
     if (m.ph === 'fight') { stepField(field, world.items, DT, ['mid'], rand); stepCore(field, { x: 0, y: world.core, z: 0 }, M.core, M.coreAgain, DT); }
     for (let i = barriers.length - 1; i >= 0; i--) if ((barriers[i].age += DT) > SKILLS.wall.time || barriers[i].hp <= 0) barriers.splice(i, 1);
-    for (let i = thrown.length - 1; i >= 0; i--) if (stepThrown(thrown[i], world.solids, DT)) { const g = thrown.splice(i, 1)[0]; if (hasZone(g.kind)) zones.push(createZone(g, world.solids)); else for (const b of bots) b.pop(g); }
+    for (let i = thrown.length - 1; i >= 0; i--) if (stepThrown(thrown[i], world.solids, DT)) { const g = thrown.splice(i, 1)[0]; if (hasZone(g.kind)) zones.push(createZone(g, world.solids)); else bots.forEach((b, n) => b.pop({ ...g, mine: g.by !== n })); }
     for (let i = zones.length - 1; i >= 0; i--) if ((zones[i].age += DT) > THROWS[zones[i].kind].time) zones.splice(i, 1);
     for (const b of bots) { b.step(DT); assert(Number.isFinite(b.p.x + b.p.y + b.p.z) && b.p.y > -0.1, `${map} 밖 ${b.p.x},${b.p.y},${b.p.z}`); }
   }
@@ -52,6 +52,7 @@ if (!process.env.SIM) test('막판이 되면 AI가 중앙으로 가서 점령전
 });
 
 if (!process.env.SIM) test('새 영웅 셋의 스킬을 AI가 싸움 중에 쓰고, 맞히기도 한다', () => {
-  const { tally } = fight('colosseum', ['hook', 'pulse'], ['hard', 'hard'], 5, 4); assert(tally.kinds.xhook > 0 && tally.kinds.xpulse > 0, JSON.stringify(tally.kinds));
+  const { tally } = fight('colosseum', ['hook', 'pulse'], ['hard', 'hard'], 5, 4); assert(tally.kinds.xhook > 0 && tally.kinds.xpulse > 0 && tally.kinds.nsonar > 0, JSON.stringify(tally.kinds));
   const b = fight('colosseum', ['shade', 'guard'], ['hard', 'hard'], 9, 2); assert(b.bots[0].rs.skill > 0 || b.tally.kinds.f > 0);
+  const c = fight('colosseum', ['guard', 'rush'], ['hard', 'hard'], 21, 4); assert(c.tally.kinds.xchill > 0 && c.tally.kinds.xfrost > 0, JSON.stringify(c.tally.kinds));
 });

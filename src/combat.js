@@ -1,4 +1,4 @@
-import { rayBox, rayWorld, lookDir } from './physics.js';
+import { P, blocked, rayBox, rayWorld, lookDir } from './physics.js';
 import { barrierUp, rayBarrier } from './skills.js';
 import { V } from './vitals.js';
 
@@ -86,17 +86,40 @@ export function stepBullet(b, targets, solids, dt) {
 
 export const createTargets = (spots) =>
   spots.map((s, id) => ({ id, spot: s, x: s.x, y: s.y, z: s.z, hp: V.hp, shield: s.armed ? V.shield : 0,
-    down: 0, flash: 0, time: id * 1.7, aim: 0, stun: 0 }));
+    down: 0, flash: 0, time: id * 1.7, aim: 0, stun: 0, chill: 0, chillK: 1, off: [0, 0, 0], vel: [0, 0, 0], drag: null, still: 0 }));
 
-export function stepTarget(t, dt) {
-  t.flash = Math.max(0, t.flash - dt); t.stun = Math.max(0, t.stun - dt); t.spotted = Math.max(0, (t.spotted || 0) - dt);
+// 과녁을 밀치거나(shoveTarget) 끌어온다(pullTarget). 잠시 뒤 제자리로 걸어서 돌아간다
+export function shoveTarget(t, yaw, knock, lift) { t.vel = [-Math.sin(yaw) * knock, lift, -Math.cos(yaw) * knock]; t.drag = null; t.still = 0; }
+export function pullTarget(t, p, k) {
+  const dx = p.x - t.x, dz = p.z - t.z, d = Math.hypot(dx, dz) || 1; t.vel = [0, 0, 0]; t.still = 0;
+  t.drag = { v: [(dx / d) * k.pull, (dz / d) * k.pull], t: Math.min(k.time, Math.max(0, d - k.near) / k.pull) };
+}
+
+export function stepTarget(t, dt, solids = null) {
+  t.flash = Math.max(0, t.flash - dt); t.stun = Math.max(0, t.stun - dt); t.spotted = Math.max(0, (t.spotted || 0) - dt); t.chill = Math.max(0, t.chill - dt);
   if (t.hp <= 0) {
     t.down += dt;
     if (t.down < 1.8) return false;
-    t.hp = V.hp; t.shield = t.spot.armed ? V.shield : 0; t.down = 0; t.aim = 0; return true;
+    t.hp = V.hp; t.shield = t.spot.armed ? V.shield : 0; t.down = 0; t.aim = 0; t.off = [0, 0, 0]; t.vel = [0, 0, 0]; t.drag = null; return true;
   }
   const m = t.spot.move;
-  if (m) { t.time += dt; t[m.axis] = t.spot[m.axis] + Math.sin(t.time * m.speed) * m.range; }
+  const free = t.stun <= 0 && !t.drag, o = t.off, v = t.vel;
+  if (m && free) t.time += dt * (t.chill > 0 ? t.chillK : 1);
+  // 밀리거나 끌려간 만큼(off)을 원래 자리에 더한다. 벽에서는 멈춘다
+  const at = (i) => { const a = i ? 'z' : 'x'; return t.spot[a] + (m && m.axis === a ? Math.sin(t.time * m.speed) * m.range : 0); };
+  if (t.drag && (t.drag.t -= dt) <= 0) t.drag = null;
+  const pushed = t.drag || v[0] || v[2] || o[1] > 0;
+  if (pushed) t.still = 0; else t.still += dt;
+  if (v[1] || o[1] > 0) { v[1] -= P.gravity * dt; o[1] += v[1] * dt; if (o[1] <= 0) { o[1] = 0; v[1] = 0; } }
+  const far = Math.hypot(o[0], o[2]), home = !pushed && free && t.still > 1.5 && far > 0 ? Math.min(1, (2.6 * dt) / far) : 0;
+  for (const i of [0, 2]) {
+    const step = home ? -o[i] * home : (t.drag ? t.drag.v[i / 2] : v[i]) * dt; if (!step) continue;
+    const next = o[i] + step, x = at(0) + (i ? o[0] : next), z = at(2) + (i ? next : o[2]);
+    if (!home && (Math.abs(next) > 12 || (solids && blocked(solids, x, t.spot.y + o[1] + 0.05, z, 1.7)))) { v[i] = 0; continue; }
+    o[i] = home === 1 ? 0 : next;
+  }
+  if (!o[1]) { const s = Math.hypot(v[0], v[2]), k = s ? Math.max(0, s - 40 * dt) / s : 0; v[0] *= k; v[2] *= k; }
+  t.x = at(0) + o[0]; t.y = t.spot.y + o[1]; t.z = at(2) + o[2];
   return false;
 }
 

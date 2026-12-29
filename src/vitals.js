@@ -4,7 +4,7 @@ export const V = {
   respawn: 2.5, protect: 1.5,
 };
 
-export const createVitals = () => ({ hp: V.hp, shield: V.shield, dead: 0, protect: 0 });
+export const createVitals = () => ({ hp: V.hp, shield: V.shield, ice: 0, dead: 0, protect: 0 });
 
 // 부상. 총알에 맞아 체력이 깎였을 때만 생긴다(보호막이 다 막으면 생기지 않는다). 시간이 지나거나 붕대를 쓰면 낫는다.
 export const INJURY = { leg: { time: 2, slow: 0.72 }, arm: { time: 2.5, spread: 0.02, aim: 0.008, kick: 1.3 } };
@@ -17,12 +17,13 @@ export function injure(inj, parts, toHp) {
 }
 export function stepInjury(inj, dt) { inj.arm = Math.max(0, inj.arm - dt); inj.leg = Math.max(0, inj.leg - dt); }
 
-// 보호막이 먼저 깎이고 남은 피해가 체력으로 간다.
+// 얼음 코팅(ice)이 있으면 가장 먼저 깎인다. 보호막이 먼저 깎이고 남은 피해가 체력으로 간다.
 export function damage(v, amount) {
   if (v.hp <= 0 || v.protect > 0) return null;
+  const toIce = Math.min(v.ice || 0, amount); if (toIce) { v.ice -= toIce; amount -= toIce; }
   const toShield = Math.min(v.shield, amount), toHp = Math.min(v.hp, amount - toShield);
   v.shield -= toShield; v.hp -= toHp;
-  return { toShield, toHp, broke: toShield > 0 && v.shield === 0, down: v.hp <= 0 };
+  return { toIce, shattered: toIce > 0 && v.ice === 0, toShield, toHp, broke: toShield > 0 && v.shield === 0, down: v.hp <= 0 };
 }
 
 // 체력도 보호막도 저절로 차지 않는다. 체력은 붕대, 보호막은 에너지 셀과 맵의 보호막 아이템으로만 채운다. 부활한 순간 true

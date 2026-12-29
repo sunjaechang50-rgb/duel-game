@@ -3,7 +3,7 @@
 import { P, createPlayer, eyeY, shove, stepPlayer } from './physics.js';
 import { V, INJURY, createInjury, createVitals, damage, injure, stepInjury, stepVitals } from './vitals.js';
 import { WEAPONS, createGun, damageAt, spreadOf, startReload, stepGun } from './weapons.js';
-import { HEROES, HOOKED, SKILLS, SLOWED, barrierUp, casting, cloaked, createSkill, startSkill, stepSkill, wallSpot } from './skills.js';
+import { HEROES, HOOKED, SKILLS, SLOWED, barrierUp, casting, cloaked, coated, createSkill, startSkill, stepSkill, wallSpot } from './skills.js';
 import { ITEMS, RULES, createBag, nearItem, stepBag, useItem } from './items.js';
 import { THROWS, blastDamage, flashAmount, inZone, smokeBlocks } from './throwables.js';
 import { M, holder, outside, zoneRadius } from './match.js';
@@ -29,11 +29,11 @@ export function createBot({ world, hero = 'rush', level = 'normal', side = 1, sa
   let pick = rand() < 0.5 ? 0 : 1, guns = [], gun = null, pouch = null, round = 0, life = 0, seq = 0, send = 0, now = 0, think = 0;
   let foe = null, match = { ph: 'wait', el: 0, r: 0, s: [0, 0] }, seen = 0, visible = false, mem = null, noise = { x: 0, y: 0, head: false }, gas = 0, blind = 0, slowed = 0, cut = false, zoneTick = 0, burn = 0;
   let path = [], goal = null, plan = 0, strafe = 1, strafeT = 0, burst = 0, rest = 0, cadence = 0, stuck = 0, last = { x: 0, z: 0 }, wantLow = 0, hop = 0, idle = 0, lastThrow = -9, asked = new Map(), hitAt = -9, healAfter = 0, sought = 0, ice = null;
-  let rs = null, snared = 0, yank = null, exposed = false, bullets = [], known = 0;
+  let rs = null, snared = 0, yank = null, cold = { t: 0, k: 1 }, exposed = false, bullets = [], known = 0;
   const mine = () => { const l = H.loads[pick]; guns = [createGun(WEAPONS[l.primary]), createGun(WEAPONS[l.secondary]), createGun(WEAPONS.fist)]; gun = guns[0]; gun.cd = gun.w.equip; pouch = { kind: l.throwable, ready: true, cd: 0 }; };
   function reset() {
     Object.assign(p, createPlayer(world.spawns[side])); Object.assign(v, createVitals()); Object.assign(bag, createBag()); Object.assign(inj, createInjury()); Object.assign(skill, createSkill(H.skill)); mine();
-    life++; sought = now; seen = 0; visible = false; mem = null; gas = blind = slowed = snared = 0; yank = null; bullets = []; path = []; goal = null; plan = 0; asked.clear(); wantLow = 0; zoneTick = 0; hitAt = lastThrow = -9; rest = burst = 0; healAfter = 0;
+    life++; sought = now; seen = 0; visible = false; mem = null; gas = blind = slowed = snared = cold.t = 0; yank = null; bullets = []; path = []; goal = null; plan = 0; asked.clear(); wantLow = 0; zoneTick = 0; hitAt = lastThrow = -9; rest = burst = 0; healAfter = 0;
     rs = { taken: 0, shots: 0, hits: 0, healed: 0, skill: 0, skillHits: 0, by: '', parts: { head: 0, torso: 0, arm: 0, leg: 0 } };
   }
   reset(); life = 0;
@@ -44,9 +44,11 @@ export function createBot({ world, hero = 'rush', level = 'normal', side = 1, sa
   const wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a)), yawTo = (x, z) => Math.atan2(p.x - x, p.z - z);
   const notice = (q, blur, heal = false) => { mem = { x: q.x + (rand() - 0.5) * blur, y: q.y, z: q.z + (rand() - 0.5) * blur, t: now, heal }; };
 
+  const freeze = (t, k) => { cold.k = cold.t > 0 ? Math.min(cold.k, k) : k; cold.t = Math.max(cold.t, t); };
   function hurt(d, parts, by) {
     if (!fighting()) return;
     const r = damage(v, d); if (!r) return;
+    rs.skillHits += r.toIce; if (r.shattered && !r.down) { skill.phase = null; const k = SKILLS.coat, c = [p.x, p.y + 0.9, p.z]; say({ t: 'x', k: 'frost', hit: foe && foe.hp > 0 && Math.hypot(foe.x - c[0], foe.y - p.y, foe.z - c[2]) <= k.radius && clear(c, [foe.x, foe.y + 0.9, foe.z]) ? 1 : 0, life: foe?.life ?? 0 }); }
     injure(inj, parts, r.toHp); cut = true; hitAt = now; rs.taken += r.toShield + r.toHp; rs.by = by;
     if (foe && !visible) notice(foe, 3);
     if (r.down) bag.using = null;
@@ -63,6 +65,8 @@ export function createBot({ world, hero = 'rush', level = 'normal', side = 1, sa
     } else if (m.t === 'h') { if (m.life === life && m.w === 'fist' && fighting() && v.hp > 0 && foe) { shove(p, foe.yaw, WEAPONS.fist.knock, WEAPONS.fist.lift); path = []; plan = 0; }
       if (m.life === life) hurt(m.d, m.p || 0, WEAPONS[m.w]?.name || ''); }
     else if (m.t === 'x' && m.k === 'bump' && m.life === life) { slowed = SKILLS.dash.slow; bag.using = null; healAfter = now + 0.8; }
+    else if (m.t === 'x' && m.k === 'frost') { if (m.hit && m.life === life && fighting() && v.hp > 0) { hurt(SKILLS.coat.damage, 0, '냉기 충격'); say({ t: 'd', d: SKILLS.coat.damage }); freeze(SKILLS.coat.slow, SKILLS.coat.k); } }
+    else if (m.t === 'x' && m.k === 'chill') { if (m.life === life) freeze(SKILLS.coat.hitSlow, SKILLS.coat.hitK); }
     else if (m.t === 'x' && m.k === 'hook' && foe) {
       if (!m.hit || m.life !== life || !fighting()) return;
       const k = SKILLS.hook, d = dist(foe) || 1, t = Math.min(k.time, Math.max(0, d - k.near) / k.pull);
@@ -79,6 +83,10 @@ export function createBot({ world, hero = 'rush', level = 'normal', side = 1, sa
   }
   // 던진 장비가 터졌다
   function pop(g) {
+    if (g.kind === 'sonar') {                                     // 내가 던진 음파가 울렸다
+      if (g.mine || !foe) return; const hit = foe.hp > 0 && foe.ready && Math.hypot(foe.x - g.p[0], foe.y + 0.9 - g.p[1], foe.z - g.p[2]) <= SKILLS.pulse.range;
+      if (hit) { rs.skillHits++; known = SKILLS.pulse.time; } say({ t: 'x', k: 'pulse', hit: hit ? 1 : 0, life: foe.life }); return;
+    }
     if (v.hp <= 0) return;
     if (g.kind === 'frag') { const d = blastDamage(g.p, p, solids) * (g.mine ? 1 : 0.5); if (d) { hurt(d, 0, '투척 장비'); if (g.mine) say({ t: 'd', d }); } }
     if (g.kind === 'flash') { const a = flashAmount(g.p, eye(), p.yaw, p.pitch, solids, env.zones()); if (a > 0.1) blind = Math.max(blind, a * THROWS.flash.time); }
@@ -103,8 +111,9 @@ export function createBot({ world, hero = 'rush', level = 'normal', side = 1, sa
     return true;
   }
   function release() {                                           // 준비 동작이 끝나 스킬이 나간다
-    if (!foe) return; const k = SKILLS[skill.kind], far = Math.hypot(foe.x - p.x, foe.y - p.y, foe.z - p.z), up = foe.hp > 0 && foe.ready;
-    if (skill.kind === 'pulse') { const hit = up && far <= k.range; if (hit) { rs.skillHits++; notice(foe, 0); known = k.time; } say({ t: 'x', k: 'pulse', hit: hit ? 1 : 0, life: foe.life }); }
+    if (skill.kind === 'coat') { v.ice = SKILLS.coat.ice; return; }
+    if (skill.kind === 'pulse') { const d = mem ? dist(mem) : 9, yaw = mem ? yawTo(mem.x, mem.z) : p.yaw; say({ t: 'n', k: 'sonar', p: eye(), a: [yaw, Math.max(-0.4, Math.min(0.5, (d - 11) * 0.045 + (mem ? mem.y - p.y : 0) * 0.05))], c: 0 }); return; }
+    if (!foe) return; const k = SKILLS[skill.kind], up = foe.hp > 0 && foe.ready;
     if (skill.kind === 'hook') { const r = castHook(eye(), p.yaw, p.pitch, up ? [{ ...foe }] : [], solids, k); skill.anchor = r.point; if (r.target) { rs.skillHits++; rest = 0; } say({ t: 'x', k: 'hook', hit: r.target ? 1 : 0, life: foe.life }); }
   }
 
@@ -142,7 +151,9 @@ export function createBot({ world, hero = 'rush', level = 'normal', side = 1, sa
       // 은신: 상대가 있는 쪽으로 다가갈 때나 다쳐서 빠져나갈 때
       if (skill.kind === 'cloak' && mem && ((!visible && age < 5 && dist(mem) < 20) || (visible && low && d > 6)) && cast()) return;
       // 음파: 가까이 있을 것 같은데 안 보일 때
-      if (skill.kind === 'pulse' && !visible && match.el > 2 && (mem ? age > 0.25 && dist(mem) < 13 : rand() < 0.15) && cast()) return;
+      if (skill.kind === 'pulse' && !visible && match.el > 2 && (mem ? age > 0.25 && dist(mem) < 20 : rand() < 0.15) && cast()) return;
+      // 얼음 코팅: 맞붙기 시작했거나 맞고 있을 때
+      if (skill.kind === 'coat' && visible && d < 18 && (now - hitAt < 1 || d < 9) && cast()) return;
       if (skill.kind === 'hook' && visible && aim && seen > L.react && d > 3 && d < 10.5 && cast()) return;
     }
     // 회복하는 상대를 끊으러 간다
@@ -200,14 +211,16 @@ export function createBot({ world, hero = 'rush', level = 'normal', side = 1, sa
       if (r.target) { const a = damageAt(w, r.part, r.dist); dmg += a; by[r.part] += a; }
     }
     say({ t: 'f', w: w.id, d: pts });
+    if (dmg > 0) counter();
     if (dmg > 0) { const main = Object.keys(by).reduce((a, b) => (by[b] > by[a] ? b : a)); rs.hits++; rs.parts[main]++; say({ t: 'h', d: dmg, life: foe.life, w: w.id, p: (by.arm > dmg * 0.35 ? 1 : 0) | (by.leg > dmg * 0.35 ? 2 : 0) }); }
     return aiming;
   }
+  function counter() { if (coated(skill) && !skill.struck) { skill.struck = true; say({ t: 'x', k: 'chill', life: foe.life }); } }
   function fly(dt) {
     bullets = bullets.filter((b) => {
       const r = stepBullet(b, foe ? [{ ...foe }] : [], solids, dt); if (!r) return true;
       if (r.barrier) say({ t: 'b', id: r.barrier.id, d: damageAt(b.w, 'torso', r.dist) });
-      if (r.target && foe.life === b.life) { rs.hits++; rs.parts[r.part]++; say({ t: 'h', d: damageAt(b.w, r.part, r.dist), life: foe.life, w: b.w.id, p: r.part === 'arm' ? 1 : r.part === 'leg' ? 2 : 0 }); }
+      if (r.target && foe.life === b.life) { counter(); rs.hits++; rs.parts[r.part]++; say({ t: 'h', d: damageAt(b.w, r.part, r.dist), life: foe.life, w: b.w.id, p: r.part === 'arm' ? 1 : r.part === 'leg' ? 2 : 0 }); }
       return false;
     });
   }
@@ -226,7 +239,7 @@ export function createBot({ world, hero = 'rush', level = 'normal', side = 1, sa
     now += dt; const on = fighting(), alive = v.hp > 0;
     if (on) match.el += dt; else v.protect = 0.2;
     if (stepVitals(v, dt, false)) return;
-    stepInjury(inj, dt); slowed = Math.max(0, slowed - dt); snared = Math.max(0, snared - dt); known = Math.max(0, known - dt); if (yank && (yank.t -= dt) <= 0) yank = null; if (bullets.length) fly(dt); blind = Math.max(0, blind - dt); plan -= dt;
+    stepInjury(inj, dt); slowed = Math.max(0, slowed - dt); snared = Math.max(0, snared - dt); cold.t = Math.max(0, cold.t - dt); known = Math.max(0, known - dt); if (yank && (yank.t -= dt) <= 0) yank = null; if (bullets.length) fly(dt); blind = Math.max(0, blind - dt); plan -= dt;
     if (pouch.cd > 0 && (pouch.cd -= dt) <= 0) pouch.ready = true;
     if (alive && on) {
       if ((think -= dt) <= 0) { think = 0.1; decide(); toss(); }
@@ -264,13 +277,13 @@ export function createBot({ world, hero = 'rush', level = 'normal', side = 1, sa
       if (ty !== null && !(skill.kind === 'dash' && skill.phase)) { const diff = wrap(ty - p.yaw), max = L.turn * (climb ? 2 : 1) * dt; p.yaw += Math.max(-max, Math.min(max, diff * Math.min(1, dt * 14))); p.pitch += Math.max(-max, Math.min(max, (tp - p.pitch) * Math.min(1, dt * 14))); }
     }
     const aiming = alive && attack(dt) && visible && !next;
-    const s = stepSkill(skill, p, dt, (cut && skill.kind === 'wire') || exposed || !alive); cut = exposed = false; if (s.event === 'go') release();
+    const s = stepSkill(skill, p, dt, (cut && skill.kind === 'wire') || exposed || !alive); cut = exposed = false; if (s.event === 'go') release(); if (v.ice > 0 && !coated(skill)) v.ice = 0;
     if (skill.kind === 'dash' && skill.phase === 'go' && !skill.bumped && foe && dist(foe) < 1.15 && Math.abs(foe.y - p.y) < 1.5) { skill.bumped = true; rs.skillHits++; say({ t: 'x', k: 'bump', life: foe.life }); }
     if (skill.kind === 'dash' && s.event === 'go') v.shield = Math.max(v.shield, Math.min(V.shield, v.shield + SKILLS.dash.shield));
     const cos = Math.cos(p.yaw), sin = Math.sin(p.yaw); let fwd = -wx * sin - wz * cos, sd = wx * cos - wz * sin; if (climb && fwd < 0.6) { fwd *= 0.3; sd *= 0.3; }
     hop -= dt; const jump = hop > -dt && hop <= 0, slide = alive && on && next && !visible && p.grounded && path.length > 5 && rand() < dt * 0.25 && inj.leg === 0; if (slide) wantLow = 0.6;
     stepPlayer(p, { fwd: alive ? fwd * pace : 0, side: alive ? sd * pace : 0, jump: alive && jump, low: !alive || wantLow > 0, lowPress: slide, aim: aiming || !!bag.using, auto: true, noSlide: inj.leg > 0,
-      scale: gun.w.move * s.scale * (snared > 0 ? HOOKED : slowed > 0 ? SLOWED : 1) * (1 - 0.35 * gas) * (inj.leg > 0 ? INJURY.leg.slow : 1), force: yank ? [yank.dir[0] * SKILLS.hook.pull, null, yank.dir[1] * SKILLS.hook.pull] : s.force, rope: s.rope }, solids, dt);
+      scale: gun.w.move * s.scale * Math.min(snared > 0 ? HOOKED : slowed > 0 ? SLOWED : 1, cold.t > 0 ? cold.k : 1) * (1 - 0.35 * gas) * (inj.leg > 0 ? INJURY.leg.slow : 1), force: yank ? [yank.dir[0] * SKILLS.hook.pull, null, yank.dir[1] * SKILLS.hook.pull] : s.force, rope: s.rope }, solids, dt);
     if (alive) {
       const done = stepBag(bag, v, dt); if (done) { rs.healed += ITEMS[done].amount; if (done === 'bandage') Object.assign(inj, createInjury()); }
       bag.mid = v.shield >= V.shield ? RULES.carry : 0; bag.ammo = guns.every((g) => g.reserve >= g.w.reserve) ? RULES.carry : 0;

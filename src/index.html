@@ -50,7 +50,7 @@ dt{font-weight:700}dd{margin:0;color:#c3ccd3}
 [hidden]{display:none!important}
 #vitals{position:absolute;left:50%;bottom:28px;width:340px;margin-left:-170px;font-size:14px;font-weight:700;font-variant-numeric:tabular-nums}
 .row{display:grid;grid-template-columns:52px 1fr 32px;gap:8px;align-items:center;margin-top:5px}.row b{text-align:right}
-.track{background:#16202acc;border-radius:3px;overflow:hidden;height:13px}.row:first-child .track{height:9px}
+.track{background:#16202acc;border-radius:3px;overflow:hidden;height:13px}.row:not(:last-child) .track{height:9px}#ice{background:linear-gradient(90deg,#d9f4ff,#8fdcff)}
 .track i{display:block;height:100%;transform-origin:left}#shield{background:#3fc4ff}#hp{background:#f6f1e6}.weak #hp{background:#ff6b52}
 #slots{display:flex;gap:10px;justify-content:center;margin-bottom:12px}
 #slots span{white-space:nowrap;background:#16202acc;border-radius:5px;padding:6px 11px;border-bottom:3px solid var(--c)}#slots .none{opacity:.5}
@@ -86,7 +86,7 @@ kbd{font:inherit;color:var(--c);margin-right:4px}
 #touch [data-b=aim]{right:var(--r);bottom:136px}#touch [data-b=jump]{right:var(--r);bottom:72px}#touch [data-b=low]{right:calc(var(--r) + 20px);bottom:10px}
 #touch [data-b=reload]{right:calc(var(--r) + 64px);bottom:160px}#touch [data-b=throw]{right:calc(var(--r) + 132px);bottom:152px}#touch [data-b=swap]{right:calc(var(--r) + 168px);bottom:88px;font-size:11px}
 #touch [data-b=skill]{right:var(--r);bottom:200px;width:58px;height:58px;border-color:var(--sun)}#touch .none{opacity:.45}
-#touch [data-b=fist]{right:calc(var(--r) + 189px);bottom:147px;width:46px;height:46px;font-size:12px}
+#touch [data-b=melee]{right:calc(var(--r) + 189px);bottom:203px;width:46px;height:46px;font-size:12px}#touch [data-b=fist]{right:calc(var(--r) + 189px);bottom:147px;width:46px;height:46px;font-size:12px}
 #touch button{word-break:keep-all}
 #touch [data-b=run]{left:var(--l);top:84px}
 #touch [data-b=cell],#touch [data-b=bandage]{bottom:74px;width:64px;height:40px;border-radius:20px}#touch [data-b=cell]{left:calc(50% - 70px);border-color:#3fc4ff}#touch [data-b=bandage]{left:calc(50% + 6px);border-color:#6ed088}
@@ -111,6 +111,10 @@ body:not([data-mode=range]):not(.editing) [data-b=challenge]{display:none}
 #touch button.picked{outline:3px solid var(--sun);outline-offset:3px}
 #injuries{position:absolute;left:0;right:0;bottom:188px;display:flex;gap:10px;justify-content:center;font-size:14px;font-weight:700}#injuries span{background:#7a2a22d9;border-radius:5px;padding:5px 10px}.touch #injuries{bottom:160px;font-size:12px}#numbers small{font-size:14px}
 #round{font-size:15px}#outside{position:absolute;left:0;right:0;top:27%;text-align:center;font-size:24px;font-weight:800;color:#ffb3a3}
+#frost,#chilled,#wind{position:fixed;inset:0;opacity:0;transition:opacity .25s;pointer-events:none}#frost.on,#chilled.on{opacity:1}
+#frost{box-shadow:inset 0 0 90px 26px #bfeaffb0,inset 0 0 22px 6px #f2fcffd0}#chilled{box-shadow:inset 0 0 120px 30px #5fb4ff90;background:#5fb4ff14}
+#wind.on{opacity:.55}#wind{-webkit-mask:radial-gradient(ellipse at center,#0000 50%,#000 82%);mask:radial-gradient(ellipse at center,#0000 50%,#000 82%)}#wind:before,#wind:after{content:"";position:absolute;inset:-30%;background:repeating-conic-gradient(from 3deg,#0000 0 6.4deg,#ffffffb8 6.7deg 6.9deg,#0000 7.2deg 13deg,#ffffff80 13.2deg 13.3deg,#0000 13.6deg 19deg);animation:gust .5s linear infinite}#wind:after{background:repeating-conic-gradient(from 11deg,#0000 0 9.1deg,#ffffff90 9.3deg 9.5deg,#0000 9.8deg 23deg);animation-delay:-.25s}#wind:not(.on):before,#wind:not(.on):after{animation-play-state:paused}
+@keyframes gust{0%{transform:scale(.8);opacity:0}35%{opacity:1}100%{transform:scale(1.25);opacity:0}}
 #hidden{position:fixed;inset:0;opacity:0;transition:opacity .25s;pointer-events:none;box-shadow:inset 0 0 140px 40px #6d57c8a8;background:#2b244822}#hidden.on{opacity:1}#spotted{position:absolute;left:0;right:0;top:33%;text-align:center;font-size:20px;font-weight:800;color:#ffb066}
 .heroes{grid-column:1/-1;display:grid;grid-template-columns:repeat(6,1fr);gap:6px}.heroes[hidden]{display:none}.heroes .pick{padding:7px 4px;text-align:center;align-items:center;gap:1px;border-color:transparent;border-bottom:3px solid var(--hero)}.heroes .pick[aria-pressed=true]{border-color:var(--hero)}.heroes strong{font-size:14px}.swap-note{grid-column:1/-1;justify-self:center;margin:0;padding:4px 12px;border-radius:6px;background:#10181fd9;color:#dfe7ec;font-size:13px}.swap-note[hidden]{display:none}.touch .heroes small{display:none}
 #capture{position:absolute;left:50%;top:112px;transform:translateX(-50%);width:min(340px,46vw);text-align:center;font-size:17px;font-weight:800}#capture div{position:relative;height:14px;margin-top:6px;border-radius:7px;overflow:hidden;background:#16202ab0}#capture i{position:absolute;top:0;bottom:0;width:0}#cap-me{left:0;background:#3fd0c0}#cap-foe{right:0;background:#ff6f55}#capture.out span{color:#ffb3a3}.touch #capture{top:78px;font-size:13px}.touch #capture div{height:10px}
@@ -130,13 +134,13 @@ body:not([data-mode=range]):not(.editing) [data-b=challenge]{display:none}
   <div id="cross"><i></i><i></i><i></i><i></i></div><div id="dot"></div>
   <div id="pellets"></div><div id="hit"><svg viewBox="0 0 30 30" stroke="currentColor" stroke-width="3"><path d="M3 3l7 7M27 3l-7 7M3 27l7-7M27 27l-7-7"/></svg></div>
   <div id="numbers"></div>
-  <div id="score"><div><span>나</span><b id="mine">0</b><span>:</span><b id="theirs">0</b><span>상대</span></div><strong id="round"></strong><br><small id="ping"></small></div><div id="capture" hidden><span id="cap-text"></span><div><i id="cap-me"></i><i id="cap-foe"></i></div></div><div id="hidden"></div><div id="spotted" hidden>들켰어요! 상대에게 위치가 보여요</div><div id="outside" hidden>구역 밖이에요! 중앙으로 돌아가세요</div>
+  <div id="score"><div><span>나</span><b id="mine">0</b><span>:</span><b id="theirs">0</b><span>상대</span></div><strong id="round"></strong><br><small id="ping"></small></div><div id="capture" hidden><span id="cap-text"></span><div><i id="cap-me"></i><i id="cap-foe"></i></div></div><div id="wind"></div><div id="frost"></div><div id="chilled"></div><div id="hidden"></div><div id="spotted" hidden>들켰어요! 상대에게 위치가 보여요</div><div id="outside" hidden>구역 밖이에요! 중앙으로 돌아가세요</div>
   <div id="banner" hidden><strong id="banner-top"></strong><span id="banner-sub"></span><div id="sum" hidden></div></div><div id="challenge" hidden></div>
   <div id="keys">Esc 메뉴 · T 기록 지우기</div>
   <div id="stats"><span><b id="downs">0</b>쓰러뜨림</span><span><b id="acc">-</b>명중률</span><span><b id="heads">0</b>머리 명중</span><span><b id="deaths">0</b>쓰러짐</span></div>
   <div id="vitals">
-    <div id="slots"><span id="cell-slot" style="--c:#3fc4ff"><kbd id="cell-key">Q</kbd>에너지 셀 <b id="cell-n">0</b></span><span id="bandage-slot" style="--c:#6ed088"><kbd id="bandage-key">F</kbd>붕대 <b id="bandage-n">0</b></span><span id="skill-slot" style="--c:#f0b64a"><kbd id="skill-key">E</kbd><i id="skill-name"></i> <b id="skill-n"></b></span></div>
-    <div><div class="row"><span>보호막</span><div class="track"><i id="shield"></i></div><b id="shield-n">100</b></div>
+    <div id="slots"><span id="cell-slot" style="--c:#3fc4ff"><kbd id="cell-key">Q</kbd>에너지 셀 <b id="cell-n">0</b></span><span id="bandage-slot" style="--c:#6ed088"><kbd id="bandage-key">X</kbd>붕대 <b id="bandage-n">0</b></span><span id="skill-slot" style="--c:#f0b64a"><kbd id="skill-key">E</kbd><i id="skill-name"></i> <b id="skill-n"></b></span></div>
+    <div id="bars"><div class="row" id="ice-row" hidden><span>얼음</span><div class="track"><i id="ice"></i></div><b id="ice-n"></b></div><div class="row"><span>보호막</span><div class="track"><i id="shield"></i></div><b id="shield-n">100</b></div>
     <div class="row"><span>체력</span><div class="track"><i id="hp"></i></div><b id="hp-n">100</b></div></div>
   </div>
   <div id="using" hidden><span id="using-name"></span><div><i id="using-bar"></i></div></div><div id="toast"></div><div id="injuries"><span id="inj-leg" hidden></span><span id="inj-arm" hidden></span></div>
@@ -147,7 +151,7 @@ body:not([data-mode=range]):not(.editing) [data-b=challenge]{display:none}
   <div id="pad-move"></div><div id="pad-look"></div><div id="stick"><i></i></div>
   <button data-b="run" id="t-run">달리기</button>
   <button data-b="fire">발사</button><button data-b="aim" id="t-aim">조준</button><button data-b="jump">점프</button><button data-b="low" id="t-low">숙이기</button>
-  <button data-b="reload">장전</button><button data-b="swap" data-label="무기 바꾸기"><span id="other"></span></button><button data-b="fist" id="t-fist">맨손</button><button data-b="throw" data-label="투척">투척 <b id="t-throw"></b></button><button data-b="skill" data-label="영웅 스킬"><span id="t-skill"></span></button>
+  <button data-b="reload">장전</button><button data-b="swap" data-label="무기 바꾸기"><span id="other"></span></button><button data-b="fist" id="t-fist">맨손</button><button data-b="melee" data-label="빠른 근접 공격">근접</button><button data-b="throw" data-label="투척">투척 <b id="t-throw"></b></button><button data-b="skill" data-label="영웅 스킬"><span id="t-skill"></span></button>
   <button data-b="cell" data-label="에너지 셀">셀 <b id="t-cell"></b></button><button data-b="bandage" data-label="붕대">붕대 <b id="t-bandage"></b></button>
   <button data-b="challenge">30초 도전</button><button data-b="pause">메뉴</button>
   <div id="rotate">휴대폰을 가로로 돌려 주세요</div>

@@ -10,6 +10,8 @@ export const THROWS = {
   flash: { name: '섬광탄', role: '바라본 사람의 눈을 잠깐 멀게 해요.', cooldown: 20, fuse: 1.4, radius: 24, time: 2.8 },
   tear: { name: '최루탄', role: '8초 동안 느려지고 조준이 흔들려요.', cooldown: 22, fuse: 1.3, radius: 4, time: 8 },
   fire: { name: '소이 수류탄', role: '떨어진 자리가 6초 동안 불타요.', cooldown: 0, fuse: 3, radius: 3.2, time: 6, dps: 21, impact: true },
+  // 펄스의 스킬. 무장으로는 고르지 않는다. 어디든 닿으면 바로 울린다
+  sonar: { name: '음파 탐지 수류탄', role: '닿은 자리에서 음파가 퍼져요.', cooldown: 0, fuse: 2.5, radius: 10, impact: true, sticky: true },
 };
 export const isThrow = (k) => typeof k === 'string' && Object.hasOwn(THROWS, k);
 export const THROW = { speed: 16, up: 3, delay: 0.18, gravity: 18, size: 0.1, near: { speed: 7.5, up: 3 } };       // near: 가까이 던지기
@@ -27,6 +29,7 @@ export function stepThrown(g, solids, dt) {
   for (let i = 0; i < 3; i++) {
     const q = [...g.p]; q[i] += g.v[i] * dt;
     if (!inside(solids, q)) { g.p = q; continue; }
+    if (k.sticky) return true;
     const floor = i === 1 && g.v[1] < 0;
     if (floor && k.impact) return true;
     g.v[i] *= -0.4;

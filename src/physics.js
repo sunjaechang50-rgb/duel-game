@@ -3,11 +3,12 @@ import { blockByIce } from './skills.js';
 export const DT = 1 / 120;
 export const P = {
   half: 0.38, stand: 1.8, low: 1.05, eyeStand: 1.62, eyeLow: 0.88,
-  run: 7.5, crouch: 3.6, aim: 4.8, groundAccel: 75, airAccel: 30, friction: 60,
-  gravity: 24, jump: 9, step: 0.5,
-  slideSpeed: 9, slideCap: 10, slideMin: 4.5, slideEnd: 6.6, slideDecay: 2.6, slideCooldown: 1.2, maxSpeed: 14.5, airSpeed: 21, carry: 24,   // 슬라이딩은 달리기보다 살짝만 빠르다
+  run: 8, crouch: 3.6, aim: 4.8, groundAccel: 75, airAccel: 30, friction: 60,
+  gravity: 28, jump: 9.8, step: 0.5,
+  slideSpeed: 9.4, slideCap: 10.4, slideMin: 5.5, slideEnd: 7, slideDecay: 2.6, slideCooldown: 1.1, maxSpeed: 14.5, airSpeed: 21, carry: 24, hop: 10.4, gain: 0.15,   // 슬라이딩은 달리기보다 살짝만 빠르다
+  // hop, gain: 공중에서 방향을 틀어 얻는 속도는 gain만큼만 붙고 hop을 넘지 않는다. 이미 더 빠르면 그대로 이어진다
   coyote: 0.1, buffer: 0.12,
-  climbSpeed: 5.8, climbTime: 0.5, mantle: 0.6, pad: 13.5, reach: 3.6, vault: 1, cling: 2,       // 벽 타기: 앞으로 밀면 잠깐 기어오르고, 끝에 거의 닿으면 마저 올라간다
+  climbSpeed: 5.8, climbTime: 0.5, mantle: 0.6, pad: 14.6, reach: 3.6, vault: 1, cling: 2,       // 벽 타기: 앞으로 밀면 잠깐 기어오르고, 끝에 거의 닿으면 마저 올라간다
   lip: 0.8, hang: 0.35,                                         // 오르다 만나는 튀어나온 턱은 이만큼까지 비켜 넘고, 턱 위로 벽이 이어지면 이 시간 안에 닿는 대로 계속 탄다
   face: 0.35, grip: 0.15, side: 2.6,                            // 비스듬히 봐도(약 70도까지) 붙고, 키를 잠깐 놓쳐도 떨어지지 않고, 옆으로도 조금 움직인다
 };
@@ -91,6 +92,8 @@ function slipPast(p, s, solids) {
   p.slip = { axis: i ? 'z' : 'x', to, dir: p.wallDir, top: p.wallTop, over: s.min[1], t: 0 }; return true;
 }
 
+// 지금 앉기를 누르면 슬라이딩이 되는지
+export const canSlide = (p, noSlide = false) => !noSlide && p.grounded && !p.sliding && !p.low && p.slideCd === 0 && Math.hypot(p.vx, p.vz) > P.slideMin;
 // input: { fwd, side: -1..1, jump(누른 순간), low(누르는 중), lowPress(누른 순간), aim, auto(벽을 보고 밀면 저절로 뛰어오름), noSlide, force(스킬이 정한 속도 [x, y, z], y가 null이면 중력대로) }
 export function stepPlayer(p, input, solids, dt = DT) {
   // 꼭대기를 짚은 뒤에는 손을 떼도 끝까지 올라선다
@@ -149,7 +152,9 @@ export function stepPlayer(p, input, solids, dt = DT) {
   } else if (wl) {
     // 공중에서는 이미 가진 속도를 깎지 않으므로 슬라이딩 점프가 멀리 나간다.
     const add = Math.min(P.airAccel * dt, Math.max(0, P.run * scale - (p.vx * wx + p.vz * wz)));
-    p.vx += wx * add; p.vz += wz * add;
+    const v0 = Math.hypot(p.vx, p.vz); p.vx += wx * add; p.vz += wz * add;
+    const v1 = Math.hypot(p.vx, p.vz);
+    if (!rope && v1 > v0 && v1 > P.run * scale) { const from = Math.max(v0, P.run * scale), k = Math.min(from + (v1 - from) * P.gain, Math.max(from, P.hop)) / v1; p.vx *= k; p.vz *= k; }
   }
   // 와이어: 가던 속도에 줄이 당기는 힘을 더한다. 팽팽한 줄은 늘어나지 않으므로 옆으로 가던 속도는 진자처럼 휘어진다
   if (rope) {

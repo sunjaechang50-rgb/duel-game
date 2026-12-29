@@ -1,9 +1,9 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { DT, P, blocked, createPlayer, eyeY, solidsOf, stepPlayer } from '../src/physics.js';
+import { DT, P, canSlide, blocked, createPlayer, eyeY, solidsOf, stepPlayer } from '../src/physics.js';
 import { HEROES, SKILLS, casting, cloaked, createSkill, createWall, inIce, startSkill, stepSkill, wallSpot } from '../src/skills.js';
 import { M, contested, createMatch, holder, outside, packMatch, receiveMatch, stepMatch, zoneRadius } from '../src/match.js';
-import { castHook, stepBullet, trace } from '../src/combat.js';
+import { castHook, createTargets, pullTarget, shoveTarget, stepTarget, stepBullet, trace } from '../src/combat.js';
 import { MAPS } from '../src/maps.js';
 import { WEAPONS } from '../src/weapons.js';
 import { THROWS, blastDamage, createThrown, stepThrown } from '../src/throwables.js';
@@ -108,7 +108,7 @@ test('막판 점령전: 혼자 8초 지키면 이기고, 둘 다 있으면 멈�
 });
 
 test('은신: 3.5초 동안 이어지고, 드러나면 바로 풀리며, 16초 뒤에 다시 쓴다', () => {
-  const p = createPlayer({ x: 0, y: 0, z: 0, yaw: 0 }), s = createSkill('cloak'); let on = 0; startSkill(s, p, [0, 1.6, 0], []); assert(!cloaked(s) && !casting(s));
+  const p = createPlayer({ x: 0, y: 0, z: 0, yaw: 0 }), s = createSkill('cloak'); let on = 0; startSkill(s, p, [0, 1.6, 0], []); assert(!cloaked(s) && casting(s));
   for (let t = 0; t < 5; t += DT) { stepSkill(s, p, DT); if (cloaked(s)) on += DT; } assert(Math.abs(on - 3.5) < 0.05, `${on}`); assert.equal(startSkill(s, p, [0, 1.6, 0], []), 'cd');
   s.cd = 0; startSkill(s, p, [0, 1.6, 0], []); for (let t = 0; t < 1; t += DT) stepSkill(s, p, DT); assert(cloaked(s)); stepSkill(s, p, DT, true); assert(!cloaked(s) && s.cd > 14);
 });
@@ -126,4 +126,29 @@ test('투척물은 멀리와 가까이가 다르고, 세열은 넓고 약하며,
 test('저격 총알은 날아가서, 30m 거리에서는 0.1초 넘게 걸린다', () => {
   assert.deepEqual(Object.values(WEAPONS).filter((w) => w.flies).map((w) => w.id), ['sniper']); const solids = solidsOf([floor]), b = { p: [0, 1.4, 0], v: [0, 0, -WEAPONS.sniper.speed], dist: 0 }; let t = 0, r = null;
   while (!r && t < 1) { t += DT; r = stepBullet(b, [{ x: 0, y: 0, z: -30, h: 1.8, hp: 100 }], solids, DT); } assert(r?.target && t > 0.1 && t < 0.25, `${t}`);
+});
+
+test('돌진: 위를 보고 쓰면 위로도 솟고, 아래나 앞을 보면 땅을 따라간다', () => {
+  const run = (pitch) => { const solids = solidsOf([floor]), p = createPlayer({ x: 0, y: 0, z: 0, yaw: 0 }), s = createSkill('dash'); p.pitch = pitch; startSkill(s, p, [0, 1.6, 0], solids); let top = 0; for (let t = 0; t < 1.2; t += DT) { const r = stepSkill(s, p, DT); stepPlayer(p, { fwd: 0, side: 0, scale: r.scale, force: r.force }, solids, DT); top = Math.max(top, p.y); } return [top, -p.z]; };
+  const up = run(1.2), flat = run(0), down = run(-0.8); assert(up[0] > 3.5 && up[0] < 5.2, `${up}`); assert(up[1] > 2); assert.equal(flat[0], 0); assert.equal(down[0], 0); assert(flat[1] > 4.6);
+});
+test('얼음 코팅: 보호막보다 먼저 깎이고, 40이 다 깎이면 깨지며, 쿨타임은 덮인 순간부터 25초다', () => {
+  const v = createVitals(); v.ice = 40; let r = damage(v, 30); assert.deepEqual([v.ice, v.shield, r.shattered], [10, 75, false]); r = damage(v, 30); assert.deepEqual([v.ice, v.shield, r.shattered, r.toShield], [0, 55, true, 20]); assert(!damage(v, 5).shattered);
+  const p = createPlayer({ x: 0, y: 0, z: 0, yaw: 0 }), s = createSkill('coat'); startSkill(s, p, [0, 1.6, 0], []); let on = 0, cd = 0; for (let t = 0; t < 8; t += DT) { const e = stepSkill(s, p, DT); if (e.event === 'go') cd = s.cd; if (s.phase === 'go') on += DT; assert(!(s.phase === 'go' && casting(s))); }
+  assert.equal(cd, 25); assert(Math.abs(on - 6) < 0.05);
+});
+test('방향을 틀며 이어 뛰어도 달리기의 1.3배를 넘지 않고, 앞으로만 뛰면 빨라지지 않는다', () => {
+  const s = solidsOf([{ x: 0, y: -1, z: 0, w: 4000, h: 1, d: 4000 }]);
+  for (const a of [0, 50, 65, 80]) { const p = createPlayer({ x: 0, y: 0, z: 0, yaw: 0 }); let side = 1, top = 0;
+    for (let t = 0; t < 9; t += DT) { const jump = t > 1 && p.grounded; if (jump) side = -side; if (!p.grounded && a) p.yaw = Math.atan2(-p.vx, -p.vz) - side * ((a * Math.PI) / 180 - Math.PI / 4); stepPlayer(p, { fwd: 1, side: !p.grounded && a ? side : 0, jump }, s); top = Math.max(top, Math.hypot(p.vx, p.vz)); }
+    assert(top <= (a ? P.hop + 0.01 : P.run + 0.01), `${a} ${top}`); }
+});
+test('달릴 때만 슬라이딩할 수 있고, 걸을 때는 앉기가 된다', () => {
+  const s = solidsOf([floor]), go = (k) => { const p = createPlayer({ x: 0, y: 0, z: 15, yaw: 0 }); for (let t = 0; t < 1; t += DT) stepPlayer(p, { fwd: k, side: 0 }, s); const can = canSlide(p); stepPlayer(p, { fwd: k, side: 0, low: true, lowPress: true }, s); assert.equal(p.sliding, can); return can; };
+  assert(go(1)); assert(!go(0.6));
+});
+test('과녁은 밀리고 끌려오며, 벽에 막히고, 잠시 뒤 제자리로 돌아간다', () => {
+  const s = solidsOf([floor, { x: 0, z: -3, y: 0, w: 6, d: 0.5, h: 3 }]), [t] = createTargets([{ x: 0, y: 0, z: 0 }]), run = (sec) => { let far = 0; for (let i = 0; i < sec / DT; i++) { stepTarget(t, DT, s); far = Math.max(far, Math.hypot(t.x, t.z)); assert(!blocked(s, t.x, t.y + 0.05, t.z, 1.7)); } return far; };
+  shoveTarget(t, 0, 8.5, 3.6); t.stun = 0.6; const far = run(1); assert(far > 1.5 && t.z < -1.5 && t.z > -2.4, `${t.z}`); run(4); assert.deepEqual([t.x, t.y, t.z], [0, 0, 0]);
+  t.stun = 1; pullTarget(t, { x: 0, z: 10 }, SKILLS.hook); run(0.4); assert(t.z > 3.5 && t.z < 4.6, `${t.z}`); run(5); assert.equal(t.z, 0);
 });

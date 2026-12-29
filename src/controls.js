@@ -4,7 +4,8 @@ export const ACTIONS = {
   jump: ['점프, 벽 타기', 'Space'], low: ['슬라이딩, 앉기', 'ControlLeft'], run: ['달리기', 'ShiftLeft'],
   fire: ['쏘기', 'Mouse0'], aim: ['조준', 'Mouse2'], reload: ['재장전', 'KeyR'],
   gun1: ['주 무기', 'Digit1'], gun2: ['보조 무기', 'Digit2'], fist: ['맨손', 'Digit3'], nade: ['투척물 들기', 'Digit4'], swap: ['무기 바꾸기', 'Wheel'],
-  throw: ['투척물 바로 던지기', 'KeyG'], cell: ['에너지 셀', 'KeyQ'], bandage: ['붕대', 'KeyF'],
+  throw: ['투척물 바로 던지기', 'KeyG'], cell: ['에너지 셀', 'KeyQ'], bandage: ['붕대', 'KeyX'],
+  melee: ['빠른 근접 공격', 'KeyF'],
   skill: ['영웅 스킬', 'KeyE'],
   challenge: ['30초 도전', 'KeyB'], clear: ['기록 지우기', 'KeyT'],
 };
@@ -31,6 +32,13 @@ export function moveKeys(saved) {
   const kept = Object.fromEntries(Object.keys(now).filter((k) => typeof saved[k] === 'string' && saved[k] !== (OLD[k] ?? now[k])).map((k) => [k, saved[k]])), used = new Set(Object.values(kept)), out = { ...kept };
   for (const k of Object.keys(now)) if (!(k in kept)) { const code = [now[k], OLD[k]].find((c) => c && !used.has(c)) || ''; out[k] = code; used.add(code); }
   return cleanKeys(out);
+}
+// v13: F가 빠른 근접 공격이 됐다. F를 붕대로 쓰던 사람은 붕대를 X로 옮기고, X도 쓰고 있으면 비어 있는 키를 고른다
+export function addMelee(saved) {
+  const keys = { ...saved }, used = () => new Set(Object.values(keys).flat()), free = (...list) => list.find((c) => !used().has(c));
+  if (Array.isArray(keys.melee) || !Array.isArray(keys.bandage)) return keys;
+  if (keys.bandage.includes('KeyF')) { keys.bandage = keys.bandage.filter((c) => c !== 'KeyF'); if (!keys.bandage.length) keys.bandage = [free('KeyX', 'KeyZ', 'KeyH', 'KeyV', 'KeyN')].filter(Boolean); }
+  keys.melee = [free('KeyF', 'KeyV', 'KeyZ', 'KeyH', 'KeyN')].filter(Boolean); return keys;
 }
 // 키를 더하거나(old가 null) 바꾼다. 다른 행동이 쓰던 키면 그 행동에서 빠지고, 그 행동의 이름을 돌려준다.
 export function bind(keys, action, code, old = null) {

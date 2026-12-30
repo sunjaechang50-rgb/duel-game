@@ -25,9 +25,10 @@ local function split(text: string, len: number, into: { [string]: boolean })
 	end
 	return into
 end
+-- 정답 풀(pickable): 문제로 나오고 친구에게 낼 수 있는 단어. 입력 풀(guessable): 추측할 때 쓸 수 있는 모든 단어
 local pickable, guessable = {}, {}
 for _, n in { 4, 5, 6 } do
-	pickable[n] = split(Words[n].B, n, split(Words[n].A, n, {}))
+	pickable[n] = split(Words[n].A, n, {})
 	guessable[n] = split(Words[n].C, n, split(Words[n].B, n, split(Words[n].A, n, {})))
 end
 function R.canPick(word: string, len: number): boolean
@@ -41,6 +42,30 @@ function R.randomWord(len: number, rand: Rand): string
 	local a = Words[len].A
 	local i = rand(#a / len) * len
 	return string.sub(a, i + 1, i + len)
+end
+
+-- 정답 풀에서 찾기. text로 시작하는 단어가 먼저, 중간에 들어 있는 단어가 다음. 앞에서 n개와 전체 개수
+function R.search(len: number, text: string, n: number): { words: { string }, total: number }
+	local a = Words[len].A
+	local first: { string }, later: { string } = {}, {}
+	for i = 1, #a, len do
+		local word = string.sub(a, i, i + len - 1)
+		local at = string.find(word, text, 1, true)
+		if at == 1 then
+			table.insert(first, word)
+		elseif at then
+			table.insert(later, word)
+		end
+	end
+	local words: { string } = {}
+	for _, list in { first, later } do
+		for _, x in list do
+			if #words < n then
+				table.insert(words, x)
+			end
+		end
+	end
+	return { words = words, total = #first + #later }
 end
 
 -- 친구에게 낼 단어 추천. 서로 다른 단어 n개

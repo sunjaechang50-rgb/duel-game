@@ -4,6 +4,7 @@ import * as R from './rules.js';
 import * as D from './daily.js';
 import * as P from './progress.js';
 import { THEMES, SKINS } from './themedata.js';
+import { shareText } from './share.js';
 import { ASK } from './config.js';
 import { createNet, cleanCode, CODE } from './net.js';
 
@@ -28,7 +29,7 @@ const me = save.progress;
 const store = () => { try { localStorage.setItem(KEY, JSON.stringify(save)); } catch { /* 위와 같다 */ } };
 
 let mode = save.mode, play = null, earned = 0, role = '', match = null, seen = null, seenAt = 0;
-let typed = '', shown = '', looking = false, wins = [0, 0], counted = false, notice = '', noticeTimer = 0, ideas = [];
+let typed = '', shown = '', looking = false, wins = [0, 0], counted = false, notice = '', noticeTimer = 0, playedAt = 0, spent = -1, ideas = [];
 
 const net = createNet({
   code(c) {
@@ -83,7 +84,7 @@ const send = (what, word) => { if (role === 'guest') net.send({ t: what, w: word
 
 // ---- 화면
 const WHY = {
-  word: () => seen.phase === 'pick' ? '문제로 낼 수 없는 단어예요. 다른 단어로 해 주세요.' : '사전에 없는 단어예요.',
+  word: () => seen.phase === 'pick' ? '정답 풀에 없어서 낼 수 없는 단어예요.' : '사전에 없는 단어예요.',
   same: () => '이미 써 본 단어예요.', short: () => `${len()}글자를 다 채워 주세요.`, late: () => '',
   hit: (at, c) => `하드 모드: ${at}번째 칸에는 ${c}를 써야 해요.`, near: (at, c) => `하드 모드: ${c}를 꼭 넣어야 해요.`, miss: (at, c) => `하드 모드: ${c}는 더 쓸 수 없어요.`,
 };
@@ -106,7 +107,7 @@ function tell(text) { notice = text; clearTimeout(noticeTimer); noticeTimer = se
 // 끝났을 때 한 번만 부른다.
 function reward(v) {
   const won = v.result === 'win', kind = play?.kind;
-  if (!v.solo) earned = won ? P.winDuel(me, day()) : 0;
+  if (!v.solo) earned = P.finishDuel(me, day(), won, v.rows.length);
   else if (kind === 'rush') earned = P.finishRush(me, day(), v.score);
   else if (kind === 'daily') earned = P.finishDaily(me, play.day, won, v.hard);
   else if (kind === 'event') earned = P.finishEvent(me, play.pack.id, play.pack.words.length, play.pack.bonus, won, v.hard);
@@ -118,6 +119,9 @@ function show(v) {
   if (fresh) { typed = ''; notice = ''; }
   if (v.rush && v.last && seen && seen.last !== v.last) tell(v.score > seen.score ? `${v.last.toUpperCase()} 맞혔어요!` : `정답은 ${v.last.toUpperCase()}였어요.`);
   if (v.phase === 'end' && seen && seen.phase !== 'end') reward(v);
+  // 걸린 시간: 맞힌 순간이나 끝난 순간까지. 이어서 푼 문제는 정확히 알 수 없어서 적지 않는다.
+  if (v.phase === 'play' && seen?.phase !== 'play') { playedAt = v.rows.length ? 0 : now(); spent = -1; }
+  if (playedAt && spent < 0 && (v.solved || v.phase === 'end')) spent = Math.round(now() - playedAt);
   if (!seen || seen.phase !== v.phase) { looking = false; ideas = []; }
   seen = v; seenAt = now();
   if ($('game').hidden) screen('game');
@@ -158,11 +162,16 @@ function draw() {
   board($('theirs'), Array.from({ length: v.tries }, (_, y) => v.otherRows[y] || { word: '' }), n);
   // 단어 추천은 친구와 대결할 때, 단어를 정하는 동안만 쓴다.
   $('hints').hidden = !(picking && !v.picked);
-  if ($('ideas').dataset.key !== ideas.join()) {
-    $('ideas').dataset.key = ideas.join(); $('ideas').textContent = '';
-    for (const w of ideas) { const b = el('button', '', w); b.type = 'button'; b.onclick = () => { typed = w; notice = ''; draw(); }; $('ideas').append(b); }
+  // 글자를 치면 정답 풀에서 찾고, 비어 있으면 추천한 단어를 보여 준다.
+  const found = picking && typed && !ideas.includes(typed) ? R.search(n, typed, 8) : null, list = found ? found.words : ideas, can = picking && R.canPick(typed, n);
+  $('give').disabled = !can;
+  $('findSay').textContent = can ? `${typed.toUpperCase()}, 낼 수 있는 단어예요.` : typed.length === n ? '정답 풀에 없어서 낼 수 없어요.'
+    : !found ? '글자를 치면 낼 수 있는 단어를 찾아 드려요.' : found.total ? `낼 수 있는 단어 ${found.total}개를 찾았어요.` : '이 글자가 들어간 단어가 없어요.';
+  if ($('ideas').dataset.key !== list.join()) {
+    $('ideas').dataset.key = list.join(); $('ideas').textContent = '';
+    for (const w of list) { const b = el('button', '', w); b.type = 'button'; b.onclick = () => { typed = w; notice = ''; draw(); }; $('ideas').append(b); }
   }
-  $('suggest').textContent = ideas.length ? '다른 단어 추천' : `${n}글자 단어 추천`;
+  $('suggest').textContent = ideas.length ? '다른 추천' : '단어 추천';
   $('topic').textContent = [play?.title || '', v.hard ? '하드 모드' : ''].filter(Boolean).join(' · ');
   $('score').textContent = v.rush ? `맞힌 단어 ${v.score}개` : v.solo ? '' : `나 ${wins[0]} : ${wins[1]} 상대`;
   $('say').textContent = notice || line(v);
@@ -190,7 +199,7 @@ setInterval(clock, 250);
 
 function ending(v) {
   $('end').hidden = v.phase !== 'end' || looking;
-  if (v.phase !== 'end') return;
+  if (v.phase !== 'end') { $('shareBox').hidden = true; return; }
   $('endTitle').textContent = v.solo ? (v.result === 'win' ? '맞혔어요!' : '아쉬워요') : { win: '이겼어요!', lose: '졌어요', draw: '무승부' }[v.result];
   const mine = v.rows.length, other = v.otherRows.length;
   $('endWhy').textContent = v.solo ? (v.result === 'win' ? `${mine}번 만에 찾았어요.` : v.reason === 'time' ? '시간이 다 됐어요.' : `기회 ${v.tries}번을 다 썼어요.`)
@@ -230,7 +239,7 @@ function keys(v, typing) {
   for (const b of $('keys').querySelectorAll('button')) {
     const k = b.dataset.k;
     if (/[a-z]/.test(k)) b.className = 'key' + (k in best ? ' ' + markClass(best[k]) : '');
-    b.disabled = !typing;
+    b.disabled = !typing || (k === '+' && v.phase === 'pick' && !R.canPick(typed, len()));
   }
 }
 function press(k) {
@@ -266,7 +275,8 @@ function join(text) {
   if (c.length !== CODE) { $('homeSay').hidden = false; $('homeSay').textContent = `방 코드 ${CODE}자리를 적어 주세요.`; return; }
   role = 'guest'; waiting('방에 들어가고 있어요.'); net.join(c);
 }
-$('suggest').onclick = () => { ideas = R.suggest(len(), 5, rand); draw(); };
+$('suggest').onclick = () => { ideas = R.suggest(len(), 5, rand); typed = ''; notice = ''; draw(); };
+$('give').onclick = () => press('+');
 // ---- 처음 화면과 상점
 const DAYS = ['일', '월', '화', '수', '목', '금', '토'];
 const is = (name) => name + ((name.charCodeAt(name.length - 1) - 44032) % 28 ? '이에요.' : '예요.');   // 받침에 맞춘다
@@ -341,6 +351,15 @@ $('joinForm').onsubmit = (e) => { e.preventDefault(); $('joinCode').blur(); join
 $('cancel').onclick = $('leave').onclick = $('quit').onclick = () => home();
 $('look').onclick = () => { looking = true; draw(); };
 $('back').onclick = () => { looking = false; draw(); };
+$('share').onclick = async () => {
+  const v = seen, other = v.otherRows.length;
+  const result = v.rush ? `${v.score}개 맞혔어요` : v.solo ? (v.solved ? `${v.rows.length}번 만에 맞혔어요` : '못 맞혔어요')
+    : `${{ win: '이겼어요', lose: '졌어요', draw: '무승부' }[v.result]} (나 ${v.solved ? v.rows.length + '번' : '못 맞힘'}, 상대 ${v.otherSolved ? other + '번' : '못 맞힘'})`;
+  const text = shareText({ title: `${v.solo ? play.title : '1대1'} ${len()}글자`, hard: v.hard, result, rows: v.rush ? [] : v.rows, seconds: v.rush ? -1 : spent, coins: earned, url: document.body.classList.contains('solo-only') ? '' : location.origin + location.pathname });
+  try { await navigator.clipboard.writeText(text); $('share').textContent = '복사했어요'; }
+  catch { $('shareBox').hidden = false; $('shareBox').value = text; $('shareBox').select(); $('share').textContent = '아래 글을 복사해 주세요'; }
+  setTimeout(() => { $('share').textContent = '결과 복사'; }, 2500);
+};
 $('again').onclick = () => send('again');
 $('copy').onclick = async () => {
   const url = location.origin + location.pathname + location.search + '#' + $('code').textContent;

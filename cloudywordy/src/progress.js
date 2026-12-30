@@ -2,7 +2,7 @@
 // roblox/CloudyProgress.luau와 결과가 똑같다. 코인 수치는 여기만 고친다.
 import { SKINS } from './themedata.js';
 
-export const COIN = { daily: 20, streak: 5, streakMax: 30, week: 50, event: 10, rush: 2, rushCap: 20, duel: 10, duelCap: 30 };
+export const COIN = { daily: 20, streak: 5, streakMax: 30, week: 50, event: 10, rush: 2, rushCap: 20, duel: 10, duelLoss: 3, duelCap: 30 };
 // 출석 보상. 하루도 거르지 않으면 날마다 커지고, 7일을 채우면 처음부터 다시 돈다.
 export const ATTEND = [5, 5, 10, 10, 15, 15, 30];
 export const newProgress = () => ({
@@ -54,9 +54,13 @@ export function finishRush(p, day, score) {
   p.rushToday += got; p.coins += got;
   return got;
 }
-export function winDuel(p, day) {
+// 이기면 10, 지거나 비기면 3. 한 번도 추측하지 않았으면 못 받는다. 하루 한도는 합쳐서 센다.
+export function finishDuel(p, day, won, tries) {
   newDay(p, day);
-  const got = Math.min(COIN.duel, COIN.duelCap - p.duelToday);
+  let want = 0;
+  if (won) want = COIN.duel;
+  else if (tries > 0) want = COIN.duelLoss;
+  const got = Math.min(want, COIN.duelCap - p.duelToday);
   p.duelToday += got; p.coins += got;
   return got;
 }

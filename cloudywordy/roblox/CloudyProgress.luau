@@ -2,7 +2,7 @@
 -- 위스프, 연속 기록, 스킨. src/progress.js와 결과가 똑같다. 서버에서만 부르고 표를 그대로 DataStore에 저장한다.
 local SKINS = (require :: any)("./CloudyThemes").SKINS -- 스튜디오에서는 require(script.Parent.CloudyThemes)
 local P = {}
-P.COIN = { daily = 20, streak = 5, streakMax = 30, week = 50, event = 10, rush = 2, rushCap = 20, duel = 10, duelCap = 30 }
+P.COIN = { daily = 20, streak = 5, streakMax = 30, week = 50, event = 10, rush = 2, rushCap = 20, duel = 10, duelLoss = 3, duelCap = 30 }
 P.ATTEND = { 5, 5, 10, 10, 15, 15, 30 }
 local COIN = P.COIN
 function P.newProgress()
@@ -80,9 +80,10 @@ function P.finishRush(p: Progress, day: number, score: number): number
 	p.coins += got
 	return got
 end
-function P.winDuel(p: Progress, day: number): number
+-- 이기면 10, 지거나 비기면 3. 한 번도 추측하지 않았으면 못 받는다. 하루 한도는 합쳐서 센다.
+function P.finishDuel(p: Progress, day: number, won: boolean, tries: number): number
 	newDay(p, day)
-	local got = math.min(COIN.duel, COIN.duelCap - p.duelToday)
+	local got = math.min(if won then COIN.duel elseif tries > 0 then COIN.duelLoss else 0, COIN.duelCap - p.duelToday)
 	p.duelToday += got
 	p.coins += got
 	return got

@@ -61,7 +61,8 @@ local function p(o,now) print(tostring(o).."|"..show(R.view(m,1,now)).."|"..show
 test('추천 단어가 같다', { skip: !process.env.LUAU }, () => {
   const lua = [], want = [];
   for (let i = 0; i < 300; i++) { const len = 4 + i % 3, k = rnd(1e6); let a = k; const r = (n) => (a = a * 48271 % 2147483647) % n; const s = R.suggest(len, 5, r); assert.equal(new Set(s).size, 5); assert.ok(s.every((x) => R.canPick(x, len))); want.push(s.join(' ')); lua.push(`s(${len},${k})`); }
-  compare('suggest', 'local R=require("./CloudyRules")\nlocal function s(len,a) print(table.concat(R.suggest(len,5,function(n) a=a*48271%2147483647 return a%n end)," ")) end\n', lua, want);
+  const bits = ['a', 'st', 'clo', 'er', 'qz', 'cloud', 'ing', 'or', '']; for (const len of [4, 5, 6]) for (const b of bits) for (const n of [3, 8]) { const x = R.search(len, b, n); want.push(x.total + ' ' + x.words.join(' ')); lua.push(`f(${len},"${b}",${n})`); }
+  compare('suggest', 'local R=require("./CloudyRules")\nlocal function s(len,a) print(table.concat(R.suggest(len,5,function(n) a=a*48271%2147483647 return a%n end)," ")) end\nlocal function f(l,b,n) local x=R.search(l,b,n) print(x.total.." "..table.concat(x.words," ")) end\n', lua, want);
 });
 test('날짜별 문제가 같다', { skip: !process.env.LUAU }, () => {
   const lua = [], want = [], one = (x) => [x.id || '', x.name, x.en, x.word || x.words.join(' ')].join(',');
@@ -79,7 +80,7 @@ test('위스프와 스킨이 같다', { skip: !process.env.LUAU }, () => {
       case 0: case 1: o = P.finishDaily(p, day, a, h); c = `finishDaily(p,${day},${a},${h})`; break;
       case 2: { const e = 'w' + Math.floor(day / 7); o = P.finishEvent(p, e, 5, 30, a, h); c = `finishEvent(p,"${e}",5,30,${a},${h})`; break; }
       case 3: o = P.finishRush(p, day, sc); c = `finishRush(p,${day},${sc})`; break;
-      case 4: o = P.winDuel(p, day); c = `winDuel(p,${day})`; break;
+      case 4: o = P.finishDuel(p, day, a, sc % 3); c = `finishDuel(p,${day},${a},${sc % 3})`; break;
       default: o = P.buy(p, id, mo) + P.wear(p, id); c = `buy(p,"${id}",${mo})..P.wear(p,"${id}")`;
     }
     want.push([o, p.coins, P.streakNow(p, day), p.best, p.rushBest, p.skin, P.attendNext(p, day + 1)].join(',')); lua.push(`o=P.${c} s(o,${day})`);

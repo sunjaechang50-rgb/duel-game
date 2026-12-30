@@ -9,8 +9,9 @@ createServer((q, s) => { s.setHeader('content-type', 'text/html; charset=utf-8')
 const url = 'http://127.0.0.1:8099/?broker=9107', shots = process.env.SHOTS || '/tmp/shots'; mkdirSync(shots, { recursive: true });
 const br = await chromium.launch({ executablePath: process.env.CHROME, args: ['--disable-features=WebRtcHideLocalIpsWithMdns'] });
 const errors = [];
-const open = async (w, h, u = url) => { const c = await br.newContext({ viewport: { width: w, height: h }, hasTouch: true }); const p = await c.newPage(); p.setDefaultTimeout(9000); p.on('pageerror', (e) => errors.push(e.message)); await p.goto(u); return p; };
-const word = async (p, w) => { for (const k of w + '+') await p.locator(`[data-k="${k}"]`).tap(); await p.waitForTimeout(150); };
+const open = async (w, h, u = url) => { const c = await br.newContext({ viewport: { width: w, height: h }, hasTouch: true, permissions: ['clipboard-read', 'clipboard-write'] }); const p = await c.newPage(); p.setDefaultTimeout(9000); p.on('pageerror', (e) => errors.push(e.message)); await p.goto(u); return p; };
+const word = async (p, w) => { if (await p.locator('#end').isVisible()) return;   // 무작위 정답을 우연히 맞혔을 때
+  for (const k of w + '+') await p.locator(`[data-k="${k}"]`).tap(); await p.waitForTimeout(150); };
 const say = (p) => p.locator('#say').innerText();
 const shot = (p, n) => p.waitForTimeout(700).then(() => p.screenshot({ path: `${shots}/${n}.png` }));
 
@@ -19,7 +20,7 @@ const fits = async (p, n) => assert.ok(await p.evaluate(() => [...document.query
 async function longDuel() {                                       // 가장 좁은 화면에서 6글자 대결
   const a = await open(360, 640); await a.tap('#modes button:nth-child(3)'); await a.tap('#hard'); await a.tap('#host'); await a.waitForSelector('#code:visible');
   const b = await open(844, 390, url + '#' + await a.innerText('#code')); await b.waitForSelector('#game:visible');
-  assert.match(await b.innerText('#suggest'), /6글자/); await b.tap('#suggest'); await shot(b, 'pick-land'); await word(a, 'silver'); await word(b, 'garden'); await a.waitForTimeout(200); await word(a, 'orange'); assert.match(await b.innerText('#topic'), /하드 모드/); await word(b, 'silver');
+  await b.locator('[data-k="g"]').tap(); await shot(b, 'pick-land'); await a.locator('[data-k="s"]').tap(); await shot(a, 'find-small'); for (const p of [a, b]) { const o = await p.evaluate(() => [document.documentElement.scrollWidth - innerWidth, document.documentElement.scrollHeight - innerHeight]); assert.ok(o[0] <= 0 && o[1] <= 0, '단어 정하는 화면이 넘침 ' + o); await p.locator('[data-k="-"]').tap(); } await word(a, 'silver'); await word(b, 'garden'); await a.waitForTimeout(200); await word(a, 'orange'); assert.match(await b.innerText('#topic'), /하드 모드/); await word(b, 'silver');
   await a.waitForTimeout(200); await shot(a, 'long-small'); await fits(a, '360'); await fits(b, '844');
 }
 const secrets = async (p) => (await import('../src/daily.js')).daily(await p.evaluate(() => { const d = new Date(); return Math.round(Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()) / 864e5); })).word;
@@ -70,9 +71,10 @@ const a = await open(820, 1180); await shot(a, 'home-pad');
 await a.tap('#host'); await a.waitForSelector('#code:visible'); const code = await a.innerText('#code'); await shot(a, 'wait');
 const b = await open(390, 780, url + '#' + code);                    // 초대 링크로 들어온다
 await b.waitForSelector('#game:visible'); await a.waitForSelector('#game:visible');
-await word(a, 'zzzzz'); assert.match(await say(a), /낼 수 없는/); for (let i = 0; i < 5; i++) await a.locator('[data-k="-"]').tap();
-await word(a, 'storm'); assert.match(await say(a), /정하고 있어요/); await b.tap('#suggest'); assert.equal(await b.locator('#ideas button').count(), 5); await b.locator('#ideas button').first().tap();
-assert.equal((await b.innerText('#mine')).replace(/\s/g, '').toLowerCase(), (await b.locator('#ideas button').first().textContent())); await shot(b, 'pick-phone'); for (let i = 0; i < 5; i++) await b.locator('[data-k="-"]').tap();
+const type = async (p, w) => { for (const k of w) await p.locator(`[data-k="${k}"]`).tap(); };
+await type(a, 'zzzzz'); assert.match(await a.innerText('#findSay'), /낼 수 없어요/); assert.ok(await a.locator('#give').isDisabled() && await a.locator('[data-k="+"]').isDisabled()); for (let i = 0; i < 5; i++) await a.locator('[data-k="-"]').tap();
+await type(a, 'sto'); assert.match(await a.innerText('#findSay'), /개를 찾았어요/); await shot(a, 'find-pad'); await type(a, 'r'); await a.locator('#ideas button', { hasText: /^storm$/ }).tap(); assert.match(await a.innerText('#findSay'), /STORM, 낼 수 있는/); await a.tap('#give'); assert.match(await say(a), /정하고 있어요/); await b.tap('#suggest'); assert.equal(await b.locator('#ideas button').count(), 5); await b.locator('#ideas button').first().tap();
+assert.equal((await b.innerText('#mine')).replace(/\s/g, '').toLowerCase(), (await b.locator('#ideas button').first().textContent())); await shot(b, 'pick-phone'); for (let i = 0; i < 5; i++) await b.locator('[data-k="-"]').tap(); await type(b, 'cl'); await shot(b, 'find-phone'); for (let i = 0; i < 2; i++) await b.locator('[data-k="-"]').tap();
 await word(b, 'cloud'); await a.waitForTimeout(300); assert.match(await say(a), /둘 다 정했어요/); assert.match(await a.innerText('#time'), /0:0[45]/);
 await word(b, 'house'); await word(b, 'plant'); await word(a, 'house');
 await word(b, 'worst'); await shot(b, 'play-phone'); await fits(b, '390'); await fits(a, '820'); await word(b, 'storm'); await a.waitForTimeout(300);
@@ -81,7 +83,8 @@ await a.keyboard.type('cloud'); await a.keyboard.press('Enter');     // 실제 �
 await a.waitForSelector('#end:visible'); await b.waitForSelector('#end:visible');
 assert.equal(await a.innerText('#endTitle'), '이겼어요!'); assert.equal(await b.innerText('#endTitle'), '졌어요');
 assert.equal(await a.innerText('#score'), '나 1 : 0 상대'); assert.equal(await b.innerText('#score'), '나 0 : 1 상대');
-await shot(b, 'end-phone'); await b.tap('#look'); await shot(b, 'look-phone'); await b.tap('#back');
+assert.match(await b.innerText('#earn'), /위스프 3개/); assert.match(await a.innerText('#earn'), /위스프 10개/);
+await b.tap('#share'); await b.waitForTimeout(200); const text = await b.evaluate(() => document.querySelector('#shareBox').value || navigator.clipboard.readText()); console.log(text); assert.match(text, /졌어요 \(나 4번, 상대 3번\)/); assert.match(text, /🟦🟦🟦🟦🟦\n걸린 시간 0:\d\d · 위스프 \+3/); assert.ok(!/storm|cloud\b/i.test(text.replace('Cloudywordy', '').replace(/http.*/, ''))); await shot(b, 'end-phone'); await b.tap('#look'); await shot(b, 'look-phone'); await b.tap('#back');
 await a.tap('#again'); await b.waitForTimeout(300); assert.match(await b.innerText('#again'), /상대가 기다려요/); await b.tap('#again');
 await a.waitForFunction(() => document.querySelector('#say').textContent.includes('정해 주세요'));
 const c = await open(390, 780); await c.fill('#joinCode', code); await c.tap('#joinForm button'); await c.waitForSelector('#homeSay:visible', { timeout: 25000 }); console.log('세 번째 사람:', await c.innerText('#homeSay'));

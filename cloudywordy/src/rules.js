@@ -14,9 +14,10 @@ function split(text, len, into) {
   for (let i = 0; i < text.length; i += len) into[text.slice(i, i + len)] = true;
   return into;
 }
+// 정답 풀(pickable): 문제로 나오고 친구에게 낼 수 있는 단어. 입력 풀(guessable): 추측할 때 쓸 수 있는 모든 단어
 const pickable = {}, guessable = {};
 for (const n of [4, 5, 6]) {
-  pickable[n] = split(WORDS[n].B, n, split(WORDS[n].A, n, Object.create(null)));
+  pickable[n] = split(WORDS[n].A, n, Object.create(null));
   guessable[n] = split(WORDS[n].C, n, split(WORDS[n].B, n, split(WORDS[n].A, n, Object.create(null))));
 }
 export const canPick = (word, len) => pickable[len][word] === true;
@@ -25,6 +26,20 @@ export const canGuess = (word, len) => guessable[len][word] === true;
 export function randomWord(len, rand) {
   const a = WORDS[len].A, i = rand(a.length / len) * len;
   return a.slice(i, i + len);
+}
+
+// 정답 풀에서 찾기. text로 시작하는 단어가 먼저, 중간에 들어 있는 단어가 다음. 앞에서 n개와 전체 개수
+export function search(len, text, n) {
+  const a = WORDS[len].A, first = [], later = [];
+  for (let i = 0; i < a.length; i += len) {
+    const word = a.slice(i, i + len), at = word.indexOf(text);
+    if (at === 0) first.push(word);
+    else if (at > 0) later.push(word);
+  }
+  const words = [];
+  for (const x of first) if (words.length < n) words.push(x);
+  for (const x of later) if (words.length < n) words.push(x);
+  return { words, total: first.length + later.length };
 }
 
 // 친구에게 낼 단어 추천. 서로 다른 단어 n개

@@ -9,6 +9,13 @@ test('겹치는 글자 표시', () => {
   assert.deepEqual(R.mark('eerie', 'speed'), [1, 1, 0, 0, 0]);
   assert.deepEqual(R.mark('cloud', 'cloud'), [2, 2, 2, 2, 2]);
 });
+test('정답 풀에서 찾기', () => {
+  const s = R.search(5, 'clo', 20); assert.ok(s.words.includes('cloud') && s.words.every((x) => x.includes('clo') && R.canPick(x, 5)));
+  assert.deepEqual(R.search(5, 'cloud', 8), { words: ['cloud'], total: 1 });
+  assert.equal(R.search(5, 'zzz', 8).total, 0);
+  const l = R.search(6, 'or', 2000).words; assert.ok(l.indexOf('orange') < l.indexOf('forest'));
+  assert.ok(R.canGuess('books', 5) && !R.canPick('books', 5));
+});
 test('단어 정하기', () => {
   const m = R.newMatch('basic', 0);
   assert.equal(R.pick(m, 0, 'zzzzz', 1), 'word');

@@ -9,7 +9,7 @@ createServer((q, s) => { s.setHeader('content-type', 'text/html; charset=utf-8')
 const url = 'http://127.0.0.1:8099/?broker=9107', shots = process.env.SHOTS || '/tmp/shots'; mkdirSync(shots, { recursive: true });
 const br = await chromium.launch({ executablePath: process.env.CHROME, args: ['--disable-features=WebRtcHideLocalIpsWithMdns'] });
 const errors = [];
-const open = async (w, h, u = url) => { const c = await br.newContext({ viewport: { width: w, height: h }, hasTouch: true }); const p = await c.newPage(); p.setDefaultTimeout(5000); p.on('pageerror', (e) => errors.push(e.message)); await p.goto(u); return p; };
+const open = async (w, h, u = url) => { const c = await br.newContext({ viewport: { width: w, height: h }, hasTouch: true }); const p = await c.newPage(); p.setDefaultTimeout(9000); p.on('pageerror', (e) => errors.push(e.message)); await p.goto(u); return p; };
 const word = async (p, w) => { for (const k of w + '+') await p.locator(`[data-k="${k}"]`).tap(); await p.waitForTimeout(150); };
 const say = (p) => p.locator('#say').innerText();
 const shot = (p, n) => p.waitForTimeout(700).then(() => p.screenshot({ path: `${shots}/${n}.png` }));
@@ -29,7 +29,7 @@ const b = await open(390, 780, url + '#' + code);                    // 초대 �
 await b.waitForSelector('#game:visible'); await a.waitForSelector('#game:visible');
 await word(a, 'zzzzz'); assert.match(await say(a), /낼 수 없는/); for (let i = 0; i < 5; i++) await a.locator('[data-k="-"]').tap();
 await word(a, 'storm'); assert.match(await say(a), /정하고 있어요/); await shot(b, 'pick-phone');
-await word(b, 'cloud'); await a.waitForTimeout(300);
+await word(b, 'cloud'); await a.waitForTimeout(300); assert.match(await say(a), /둘 다 정했어요/); assert.match(await a.innerText('#time'), /0:0[45]/);
 await word(b, 'house'); await word(b, 'plant'); await word(a, 'house');
 await word(b, 'worst'); await shot(b, 'play-phone'); await fits(b, '390'); await fits(a, '820'); await word(b, 'storm'); await a.waitForTimeout(300);
 assert.match(await say(a), /상대가 4번에 맞혔어요. 3번 안에/); await word(a, 'clown'); await shot(a, 'play-pad');

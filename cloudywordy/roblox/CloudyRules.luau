@@ -5,7 +5,7 @@
 local Words = (require :: any)("./CloudyWords") -- 스튜디오에서는 require(script.Parent.CloudyWords)
 
 local R = {}
-R.TRIES, R.PICK_TIME, R.PLAY_TIME = 6, 30, 300
+R.TRIES, R.PICK_TIME, R.READY_TIME, R.PLAY_TIME = 6, 60, 5, 300
 R.MODES = {
 	basic = { name = "기본", len = 5 },
 	short = { name = "짧게", len = 4 },
@@ -119,8 +119,9 @@ function R.pick(m: Match, who: number, word: string, now: number): string
 		return "word"
 	end
 	other.secret = word
+	-- 둘 다 정했으면 READY_TIME 뒤에 시작한다. 시작은 tick이 한다.
 	if m.players[who].secret ~= "" then
-		begin(m, now)
+		m.until_ = math.min(m.until_, now + R.READY_TIME)
 	end
 	return ""
 end

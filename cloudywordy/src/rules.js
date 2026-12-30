@@ -2,7 +2,7 @@
 // roblox/CloudyRules.luau와 함수 이름, 순서, 결과가 똑같다. 한쪽을 고치면 다른 쪽도 고치고 npm test로 확인한다.
 import { WORDS } from './worddata.js';
 
-export const TRIES = 6, PICK_TIME = 30, PLAY_TIME = 300;           // 시간은 초
+export const TRIES = 6, PICK_TIME = 60, READY_TIME = 5, PLAY_TIME = 300;           // 시간은 초
 export const MODES = {
   basic: { name: '기본', len: 5 },
   short: { name: '짧게', len: 4 },
@@ -60,7 +60,8 @@ export function pick(m, who, word, now) {
   if (m.phase !== 'pick' || other.secret !== '') return 'late';
   if (!canPick(word, MODES[m.mode].len)) return 'word';
   other.secret = word;
-  if (m.players[who].secret !== '') begin(m, now);
+  // 둘 다 정했으면 READY_TIME 뒤에 시작한다. 시작은 tick이 한다.
+  if (m.players[who].secret !== '') m.until = Math.min(m.until, now + READY_TIME);
   return '';
 }
 export function guess(m, who, word) {

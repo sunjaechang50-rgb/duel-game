@@ -19,10 +19,10 @@ test('웹과 로블록스 규칙이 같다', { skip: !process.env.LUAU }, () => 
     for (let s = 0; s < 22; s++) {
       const who = solo ? 0 : rnd(2); now += rnd(12); let out;
       const w = m.phase === 'play' && rnd(6) === 0 ? m.players[who].secret : rnd(8) ? any(len) : 'zzzzzz'.slice(0, len);
-      const op = m.phase === 'pick' ? 'pick' : m.phase === 'play' ? (rnd(12) ? 'guess' : 'tick') : 'again';
+      const op = m.phase === 'pick' ? (rnd(3) ? 'pick' : 'tick') : m.phase === 'play' ? (rnd(12) ? 'guess' : 'tick') : 'again';
       if (op === 'pick') { out = R.pick(m, who, w, now); lua.push(`o=R.pick(m,${who + 1},"${w}",${now})`); }
       if (op === 'guess') { out = R.guess(m, who, w); lua.push(`o=R.guess(m,${who + 1},"${w}")`); }
-      if (op === 'tick') { now += rnd(200); k = rnd(1000); out = R.tick(m, now, (n) => k % n); lua.push(`o=R.tick(m,${now},function(n) return ${k}%n end)`); }
+      if (op === 'tick') { now += rnd(m.phase === 'pick' ? 12 : 200); k = rnd(1000); out = R.tick(m, now, (n) => k % n); lua.push(`o=R.tick(m,${now},function(n) return ${k}%n end)`); }
       if (op === 'again') { out = R.again(m, who); lua.push(`o=R.again(m,${who + 1})`); }
       want.push([out, show(R.view(m, 0, now)), show(R.view(m, 1, now))].join('|'));
       lua.push(`p(o,${now})`);

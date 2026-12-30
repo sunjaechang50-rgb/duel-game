@@ -123,7 +123,7 @@ function draw() {
   ending(v);
 }
 function line(v) {
-  if (v.phase === 'pick') return v.picked ? '상대가 단어를 정하고 있어요.' : `상대가 맞힐 ${len()}글자 영어 단어를 정해 주세요.`;
+  if (v.phase === 'pick') return v.picked && v.otherPicked ? '둘 다 정했어요. 곧 시작해요!' : v.picked ? '상대가 단어를 정하고 있어요.' : `상대가 맞힐 ${len()}글자 영어 단어를 정해 주세요.`;
   if (v.phase === 'end') return '';
   if (v.solved) return `${v.rows.length}번에 맞혔어요! 상대가 ${v.rows.length - 1}번 안에 맞히면 져요.`;
   if (v.otherSolved) return `상대가 ${v.otherRows.length}번에 맞혔어요. ${v.limit}번 안에 맞히면 이겨요!`;

@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import * as R from '../src/rules.js';
-const start = (forA, forB, mode = 'basic') => { const m = R.newMatch(mode, 0); assert.equal(R.pick(m, 0, forB, 1), ''); assert.equal(R.pick(m, 1, forA, 2), ''); return m; };
+const start = (forA, forB, mode = 'basic') => { const m = R.newMatch(mode, 0); assert.equal(R.pick(m, 0, forB, 1), ''); assert.equal(R.pick(m, 1, forA, 2), ''); assert.equal(m.phase, 'pick'); assert.equal(R.tick(m, 6.9, () => 0), false); assert.equal(R.tick(m, 7, () => 0), true); return m; };
 
 test('겹치는 글자 표시', () => {
   assert.deepEqual(R.mark('allow', 'local'), [1, 1, 1, 1, 0]);
@@ -17,9 +17,12 @@ test('단어 정하기', () => {
   assert.equal(R.pick(m, 0, 'storm', 1), 'late');
   assert.equal(R.guess(m, 0, 'storm'), 'late');
   assert.equal(m.players[1].secret, 'cloud');
-  assert.equal(R.tick(m, 29.9, () => 0), false);
-  assert.equal(R.tick(m, 30, () => 0), true);
-  assert.equal(m.phase, 'play'); assert.equal(m.players[0].secret.length, 5); assert.equal(m.until, 330);
+  assert.equal(R.tick(m, 59.9, () => 0), false);
+  assert.equal(R.tick(m, 60, () => 0), true);
+  assert.equal(m.phase, 'play'); assert.equal(m.players[0].secret.length, 5); assert.equal(m.until, 360);
+});
+test('남은 시간이 5초보다 짧으면 늘리지 않는다', () => {
+  const m = R.newMatch('basic', 0); R.pick(m, 0, 'cloud', 1); R.pick(m, 1, 'storm', 58); assert.equal(m.until, 60);
 });
 test('상대가 맞히면 더 적은 횟수만 역전된다', () => {
   const m = start('cloud', 'storm');
@@ -38,7 +41,7 @@ test('둘 다 실패, 시간 끝, 한 명만 성공', () => {
   const six = ['house', 'plant', 'bread', 'light', 'water', 'money'];
   let m = start('cloud', 'storm'); for (const w of six) { R.guess(m, 0, w); R.guess(m, 1, w); }
   assert.equal(m.winner, -1); assert.equal(m.reason, 'tries');
-  m = start('cloud', 'storm'); R.tick(m, 302, () => 0); assert.equal(m.reason, 'time');
+  m = start('cloud', 'storm'); R.tick(m, 307, () => 0); assert.equal(m.reason, 'time');
   m = start('cloud', 'storm'); for (const w of six) R.guess(m, 0, w); R.guess(m, 1, 'storm');
   assert.equal(m.winner, 1); assert.equal(m.reason, 'only');
 });

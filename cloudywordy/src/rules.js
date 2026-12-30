@@ -27,6 +27,18 @@ export function randomWord(len, rand) {
   return a.slice(i, i + len);
 }
 
+// 친구에게 낼 단어 추천. 서로 다른 단어 n개
+export function suggest(len, n, rand) {
+  const out = [];
+  while (out.length < n) {
+    const word = randomWord(len, rand);
+    let isNew = true;
+    for (const x of out) if (x === word) isNew = false;
+    if (isNew) out.push(word);
+  }
+  return out;
+}
+
 // 같은 글자가 여러 번 나올 때는 정답에 있는 개수만큼만 표시한다.
 export function mark(guess, secret) {
   const marks = [], left = {};

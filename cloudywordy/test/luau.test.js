@@ -58,25 +58,31 @@ local m,o
 local function p(o,now) print(tostring(o).."|"..show(R.view(m,1,now)).."|"..show(R.view(m,2,now))) end
 `, lua, want);
 });
+test('추천 단어가 같다', { skip: !process.env.LUAU }, () => {
+  const lua = [], want = [];
+  for (let i = 0; i < 300; i++) { const len = 4 + i % 3, k = rnd(1e6); let a = k; const r = (n) => (a = a * 48271 % 2147483647) % n; const s = R.suggest(len, 5, r); assert.equal(new Set(s).size, 5); assert.ok(s.every((x) => R.canPick(x, len))); want.push(s.join(' ')); lua.push(`s(${len},${k})`); }
+  compare('suggest', 'local R=require("./CloudyRules")\nlocal function s(len,a) print(table.concat(R.suggest(len,5,function(n) a=a*48271%2147483647 return a%n end)," ")) end\n', lua, want);
+});
 test('날짜별 문제가 같다', { skip: !process.env.LUAU }, () => {
   const lua = [], want = [], one = (x) => [x.id || '', x.name, x.en, x.word || x.words.join(' ')].join(',');
   for (let d = 20800; d < 21600; d++) { want.push(one(D.daily(d)), one(D.weekly(d))); lua.push(`p(D.daily(${d})) p(D.weekly(${d}))`); }
   for (let m = 1; m <= 12; m++) { want.push(one(D.monthly(2027, m))); lua.push(`p(D.monthly(2027,${m}))`); }
   compare('daily', 'local D=require("./CloudyDaily")\nlocal function p(x:any) print((x.id or "")..","..x.name..","..x.en..","..(x.word or table.concat(x.words," "))) end\n', lua, want);
 });
-test('노코인과 스킨이 같다', { skip: !process.env.LUAU }, () => {
+test('위스프와 스킨이 같다', { skip: !process.env.LUAU }, () => {
   const lua = [], want = []; let p = P.newProgress(), day = 100;
   for (let i = 0; i < 4000; i++) {
     if (i % 200 === 0) { p = P.newProgress(); lua.push('p=P.newProgress()'); }
     day += rnd(3) ? 0 : rnd(12) ? 1 : 2; const a = rnd(7) > 0, h = rnd(2) === 0, id = SKINS[rnd(SKINS.length)].id, mo = rnd(12) + 1, sc = rnd(9); let o, c;
-    switch (rnd(6)) {
+    switch (rnd(7)) {
+      case 6: o = P.attend(p, day); c = `attend(p,${day})`; break;
       case 0: case 1: o = P.finishDaily(p, day, a, h); c = `finishDaily(p,${day},${a},${h})`; break;
       case 2: { const e = 'w' + Math.floor(day / 7); o = P.finishEvent(p, e, 5, 30, a, h); c = `finishEvent(p,"${e}",5,30,${a},${h})`; break; }
       case 3: o = P.finishRush(p, day, sc); c = `finishRush(p,${day},${sc})`; break;
       case 4: o = P.winDuel(p, day); c = `winDuel(p,${day})`; break;
       default: o = P.buy(p, id, mo) + P.wear(p, id); c = `buy(p,"${id}",${mo})..P.wear(p,"${id}")`;
     }
-    want.push([o, p.coins, P.streakNow(p, day), p.best, p.rushBest, p.skin].join(',')); lua.push(`o=P.${c} s(o,${day})`);
+    want.push([o, p.coins, P.streakNow(p, day), p.best, p.rushBest, p.skin, P.attendNext(p, day + 1)].join(',')); lua.push(`o=P.${c} s(o,${day})`);
   }
-  compare('progress', 'local P=require("./CloudyProgress")\nlocal p,o\nlocal function s(o,d) print(table.concat({tostring(o),p.coins,P.streakNow(p,d),p.best,p.rushBest,p.skin},",")) end\n', lua, want);
+  compare('progress', 'local P=require("./CloudyProgress")\nlocal p,o\nlocal function s(o,d) print(table.concat({tostring(o),p.coins,P.streakNow(p,d),p.best,p.rushBest,p.skin,P.attendNext(p,d+1)},",")) end\n', lua, want);
 });

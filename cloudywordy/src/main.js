@@ -28,7 +28,7 @@ const me = save.progress;
 const store = () => { try { localStorage.setItem(KEY, JSON.stringify(save)); } catch { /* 위와 같다 */ } };
 
 let mode = save.mode, play = null, earned = 0, role = '', match = null, seen = null, seenAt = 0;
-let typed = '', shown = '', looking = false, wins = [0, 0], counted = false, notice = '', noticeTimer = 0;
+let typed = '', shown = '', looking = false, wins = [0, 0], counted = false, notice = '', noticeTimer = 0, ideas = [];
 
 const net = createNet({
   code(c) {
@@ -118,7 +118,7 @@ function show(v) {
   if (fresh) { typed = ''; notice = ''; }
   if (v.rush && v.last && seen && seen.last !== v.last) tell(v.score > seen.score ? `${v.last.toUpperCase()} 맞혔어요!` : `정답은 ${v.last.toUpperCase()}였어요.`);
   if (v.phase === 'end' && seen && seen.phase !== 'end') reward(v);
-  if (!seen || seen.phase !== v.phase) looking = false;
+  if (!seen || seen.phase !== v.phase) { looking = false; ideas = []; }
   seen = v; seenAt = now();
   if ($('game').hidden) screen('game');
   draw();
@@ -156,6 +156,13 @@ function draw() {
   }
   board($('mine'), lines, n);
   board($('theirs'), Array.from({ length: v.tries }, (_, y) => v.otherRows[y] || { word: '' }), n);
+  // 단어 추천은 친구와 대결할 때, 단어를 정하는 동안만 쓴다.
+  $('hints').hidden = !(picking && !v.picked);
+  if ($('ideas').dataset.key !== ideas.join()) {
+    $('ideas').dataset.key = ideas.join(); $('ideas').textContent = '';
+    for (const w of ideas) { const b = el('button', '', w); b.type = 'button'; b.onclick = () => { typed = w; notice = ''; draw(); }; $('ideas').append(b); }
+  }
+  $('suggest').textContent = ideas.length ? '다른 단어 추천' : `${n}글자 단어 추천`;
   $('topic').textContent = [play?.title || '', v.hard ? '하드 모드' : ''].filter(Boolean).join(' · ');
   $('score').textContent = v.rush ? `맞힌 단어 ${v.score}개` : v.solo ? '' : `나 ${wins[0]} : ${wins[1]} 상대`;
   $('say').textContent = notice || line(v);
@@ -199,7 +206,7 @@ function ending(v) {
   const kind = play?.kind, left = kind === 'event' ? play.pack.words.length - P.eventAt(me, play.pack.id) : 1;
   $('again').hidden = kind === 'daily' || left <= 0;
   if (kind === 'event') $('again').textContent = `다음 문제 (${left}개 남음)`;
-  $('earn').textContent = [earned ? `노코인 ${earned}개를 받았어요. 지금 ${me.coins}개예요.` : '',
+  $('earn').textContent = [earned ? `위스프 ${earned}개를 받았어요. 지금 ${me.coins}개예요.` : '',
     kind === 'daily' ? (v.result === 'win' ? `${me.streak}일 연속으로 맞혔어요.` : '연속 기록은 내일 다시 시작해요.') : '',
     kind === 'event' && left <= 0 ? '이 묶음을 모두 풀었어요!' : ''].filter(Boolean).join(' ');
   $('earn').hidden = !$('earn').textContent;
@@ -259,6 +266,7 @@ function join(text) {
   if (c.length !== CODE) { $('homeSay').hidden = false; $('homeSay').textContent = `방 코드 ${CODE}자리를 적어 주세요.`; return; }
   role = 'guest'; waiting('방에 들어가고 있어요.'); net.join(c);
 }
+$('suggest').onclick = () => { ideas = R.suggest(len(), 5, rand); draw(); };
 // ---- 처음 화면과 상점
 const DAYS = ['일', '월', '화', '수', '목', '금', '토'];
 const is = (name) => name + ((name.charCodeAt(name.length - 1) - 44032) % 28 ? '이에요.' : '예요.');   // 받침에 맞춘다
@@ -271,8 +279,12 @@ function start(p) { play = p; role = 'solo'; wins = [0, 0]; begin(); }
 function menu() {
   const t = day(), theme = D.daily(t), done = me.doneDay >= t, wd = D.weekday(t), next = D.daily(t + 1);
   for (const [k, v] of Object.entries(save.plays)) if (v.day < t - 40 || (k[0] === 'd' && k !== 'd' + t)) delete save.plays[k];
+  const got = me.attendDay >= t, n = P.attendNext(me, t), at = (n - 1) % P.ATTEND.length;
+  $('stamps').textContent = '';
+  P.ATTEND.forEach((c, i) => { const x = el('span', i < at || (i === at && got) ? 'got' : i === at ? 'now' : '', `${i + 1}일`); x.append(el('br'), String(c)); $('stamps').append(x); });
+  $('attend').disabled = got; $('attend').textContent = got ? `${n}일째 출석했어요` : `위스프 ${P.ATTEND[at]}개 받기`;
   $('streakChip').textContent = `연속 ${P.streakNow(me, t)}일`; $('streakChip').disabled = true;
-  $('coinChip').textContent = `노코인 ${me.coins} · 스킨`;
+  $('coinChip').textContent = `위스프 ${me.coins} · 스킨`;
   $('today').textContent = `${DAYS[wd]}요일, ${theme.name}`;
   $('todaySay').textContent = done ? `${me.doneWon ? '오늘 문제를 맞혔어요!' : '오늘은 아쉽게 놓쳤어요.'} 내일은 ${is(next.name)}` : `${theme.en}에 어울리는 단어예요. 기회는 ${R.THEME_TRIES}번이에요.`;
   $('daily').textContent = done ? '내일 다시 열려요' : save.plays['d' + t]?.words.length ? '이어서 풀기' : `${theme.word.length}글자 문제 풀기`; $('daily').disabled = done;
@@ -288,21 +300,22 @@ function menu() {
 }
 function wearNow() { document.body.dataset.skin = SKINS.some((s) => s.id === me.skin) ? me.skin : 'cloud'; }
 function shop() {
-  $('wallet').textContent = `내 노코인 ${me.coins}개`;
+  $('wallet').textContent = `내 위스프 ${me.coins}개`;
   $('skins').textContent = '';
   for (const s of SKINS) {
     const box = el('div', 'skin'); box.dataset.skin = s.id;
     const demo = el('div', 'demo'); [['m2', 'A'], ['m1', 'B'], ['m0', 'C']].forEach(([c, x]) => demo.append(el('span', 'tile ' + c, x)));
-    const own = me.skins[s.id], sale = P.onSale(s.id, month()), b = el('button', '', me.skin === s.id ? '입는 중' : own ? '입기' : sale ? `노코인 ${s.price}개로 사기` : `${s.season[0]}월에 열려요`);
+    const own = me.skins[s.id], sale = P.onSale(s.id, month()), b = el('button', '', me.skin === s.id ? '입는 중' : own ? '입기' : sale ? `위스프 ${s.price}개로 사기` : `${s.season[0]}월에 열려요`);
     b.type = 'button'; b.disabled = me.skin === s.id || (!own && !sale);
     b.onclick = () => {
       const why = own ? '' : P.buy(me, s.id, month());
-      if (why) { $('shopSay').textContent = `노코인이 ${s.price - me.coins}개 더 있어야 해요.`; return; }
+      if (why) { $('shopSay').textContent = `위스프가 ${s.price - me.coins}개 더 있어야 해요.`; return; }
       P.wear(me, s.id); store(); wearNow(); shop(); $('shopSay').textContent = `${s.name} 스킨을 입었어요.`;
     };
     box.append(demo, el('h3', '', s.name), b); $('skins').append(box);
   }
 }
+$('attend').onclick = () => { P.attend(me, day()); store(); menu(); };
 $('coinChip').onclick = () => { shop(); screen('shop'); scrollTo(0, 0); };
 $('shopBack').onclick = () => home();
 $('hard').onclick = () => { save.hard = !save.hard; store(); modes(); };

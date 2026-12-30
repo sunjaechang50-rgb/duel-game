@@ -1,12 +1,13 @@
 --!strict
--- 노코인, 연속 기록, 스킨. src/progress.js와 결과가 똑같다. 서버에서만 부르고 표를 그대로 DataStore에 저장한다.
+-- 위스프, 연속 기록, 스킨. src/progress.js와 결과가 똑같다. 서버에서만 부르고 표를 그대로 DataStore에 저장한다.
 local SKINS = (require :: any)("./CloudyThemes").SKINS -- 스튜디오에서는 require(script.Parent.CloudyThemes)
 local P = {}
 P.COIN = { daily = 20, streak = 5, streakMax = 30, week = 50, event = 10, rush = 2, rushCap = 20, duel = 10, duelCap = 30 }
+P.ATTEND = { 5, 5, 10, 10, 15, 15, 30 }
 local COIN = P.COIN
 function P.newProgress()
 	return {
-		coins = 0, streak = 0, best = 0, lastDay = -9, doneDay = -9, doneWon = false,
+		coins = 0, streak = 0, best = 0, lastDay = -9, attendDay = -9, attendRun = 0, doneDay = -9, doneWon = false,
 		events = {} :: { [string]: number }, capDay = -9, rushToday = 0, duelToday = 0, rushBest = 0,
 		skins = { cloud = true, mono = true } :: { [string]: boolean }, skin = "cloud",
 	}
@@ -17,6 +18,19 @@ local function extra(n: number, hard: boolean): number
 end
 function P.streakNow(p: Progress, day: number): number
 	return if p.lastDay >= day - 1 then p.streak else 0
+end
+function P.attendNext(p: Progress, day: number): number
+	return if p.attendDay >= day then p.attendRun elseif p.attendDay == day - 1 then p.attendRun + 1 else 1
+end
+function P.attend(p: Progress, day: number): number
+	if p.attendDay >= day then
+		return 0
+	end
+	p.attendRun = P.attendNext(p, day)
+	p.attendDay = day
+	local got = P.ATTEND[(p.attendRun - 1) % #P.ATTEND + 1]
+	p.coins += got
+	return got
 end
 function P.finishDaily(p: Progress, day: number, won: boolean, hard: boolean): number
 	if p.doneDay >= day then

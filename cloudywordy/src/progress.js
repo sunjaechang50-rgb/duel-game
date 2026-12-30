@@ -1,10 +1,13 @@
-// 노코인, 연속 기록, 스킨. 저장은 밖에서 한다(웹은 이 기기, 로블록스는 DataStore).
+// 위스프, 연속 기록, 스킨. 저장은 밖에서 한다(웹은 이 기기, 로블록스는 DataStore).
 // roblox/CloudyProgress.luau와 결과가 똑같다. 코인 수치는 여기만 고친다.
 import { SKINS } from './themedata.js';
 
 export const COIN = { daily: 20, streak: 5, streakMax: 30, week: 50, event: 10, rush: 2, rushCap: 20, duel: 10, duelCap: 30 };
+// 출석 보상. 하루도 거르지 않으면 날마다 커지고, 7일을 채우면 처음부터 다시 돈다.
+export const ATTEND = [5, 5, 10, 10, 15, 15, 30];
 export const newProgress = () => ({
   coins: 0, streak: 0, best: 0, lastDay: -9,                          // lastDay는 마지막으로 오늘의 테마를 맞힌 날
+  attendDay: -9, attendRun: 0,
   doneDay: -9, doneWon: false,                                       // 오늘의 테마를 끝낸 날
   events: {}, capDay: -9, rushToday: 0, duelToday: 0, rushBest: 0,
   skins: { cloud: true, mono: true }, skin: 'cloud',
@@ -13,6 +16,15 @@ const extra = (n, hard) => (hard ? Math.floor(n * 3 / 2) : n);        // 하드 
 
 // 하루라도 거르면 0으로 보인다.
 export const streakNow = (p, day) => (p.lastDay >= day - 1 ? p.streak : 0);
+// 오늘 받을 출석 보상이 이어진 출석의 몇째 날인지(1부터). 이미 받았으면 받은 날
+export const attendNext = (p, day) => (p.attendDay >= day ? p.attendRun : p.attendDay === day - 1 ? p.attendRun + 1 : 1);
+export function attend(p, day) {
+  if (p.attendDay >= day) return 0;
+  p.attendRun = attendNext(p, day); p.attendDay = day;
+  const got = ATTEND[(p.attendRun - 1) % ATTEND.length];
+  p.coins += got;
+  return got;
+}
 export function finishDaily(p, day, won, hard) {
   if (p.doneDay >= day) return 0;
   p.doneDay = day; p.doneWon = won;

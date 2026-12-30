@@ -56,6 +56,14 @@ input::placeholder{color:var(--ink);opacity:.7}
 .switch span{font-size:15px;line-height:1.35}
 .join{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px}
 .pair{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+#attendCard{grid-column:1/-1}
+#stamps{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:5px;text-align:center;font-size:14px;line-height:1.25}
+#stamps span{background:var(--soft);border-radius:14px;padding:7px 0}
+#stamps .got{background:var(--hit);color:var(--hitink)}#stamps .now{box-shadow:inset 0 0 0 3px var(--deep)}
+#hints{display:grid;gap:10px;justify-items:center;max-width:460px}
+#hints button{background:var(--card)}#hints #suggest{background:var(--deep);color:var(--deepink)}
+#ideas{display:flex;flex-wrap:wrap;gap:8px;justify-content:center}
+#ideas button{text-transform:uppercase;letter-spacing:.05em;padding:8px 16px}
 #today{font-size:30px;line-height:1.15}
 .week{display:grid;grid-template-columns:repeat(auto-fit,minmax(118px,1fr));gap:2px 12px;font-size:15px}
 .week .now{color:var(--hitink);background:var(--hit);border-radius:99px;padding:0 10px;margin-left:-10px}
@@ -117,7 +125,7 @@ pre{white-space:pre-wrap;overflow-wrap:anywhere;max-height:240px;overflow:auto;f
 .skin button:disabled{opacity:1;background:var(--card);color:var(--ink)}
 .note{color:var(--on);width:100%}
 .solo-only .duel{display:none}
-@media(max-height:620px) and (orientation:landscape){.boards{gap:20px}.board{--t:min(calc((100dvh - 300px)/6),40px)!important;padding:6px;gap:3px}.key{min-height:36px}#game{gap:4px}.keys{gap:4px}#say,#topic{font-size:15px;min-height:20px}.bar button{min-height:36px}#time{font-size:24px}}
+@media(max-height:620px) and (orientation:landscape){.boards{gap:20px}.board{--t:min(calc((100dvh - 300px)/6),40px)!important;padding:6px;gap:3px}.key{min-height:36px}#game{gap:4px}#hints button{min-height:36px;padding:4px 12px}#hints{gap:4px;max-width:none}.keys{gap:4px}#say,#topic{font-size:15px;min-height:20px}.bar button{min-height:36px}#time{font-size:24px}}
 </style>
 </head>
 <body data-skin="cloud">
@@ -133,10 +141,11 @@ pre{white-space:pre-wrap;overflow-wrap:anywhere;max-height:240px;overflow:auto;f
 <div class="top"><h1>Cloudywordy</h1><div class="chips"><button id="streakChip"></button><button id="coinChip"></button></div></div>
 <p id="homeSay" class="card" role="status" hidden></p>
 <div class="grid">
+<section class="card" id="attendCard"><h2>출석 보상</h2><div id="stamps"></div><button class="main" id="attend"></button></section>
 <section class="card"><h2>오늘의 테마</h2><p id="today"></p><p id="todaySay"></p><button class="main" id="daily"></button><div class="week" id="week"></div></section>
 <section class="card"><h2>놀이 설정</h2>
 <div class="seg" id="modes" role="group" aria-label="글자 수"></div>
-<button class="switch" id="hard" role="switch" aria-checked="false"><i></i><span>하드 모드<br>찾은 글자는 꼭 쓰고, 없는 글자는 못 써요. 테마와 이벤트의 노코인은 1.5배예요.</span></button>
+<button class="switch" id="hard" role="switch" aria-checked="false"><i></i><span>하드 모드<br>찾은 글자는 꼭 쓰고, 없는 글자는 못 써요. 테마와 이벤트의 위스프는 1.5배예요.</span></button>
 <div class="pair"><button id="solo">혼자 연습</button><button id="rush">타임 어택</button></div><p id="rushSay"></p>
 </section>
 <section class="card duel"><h2>1대1 대결</h2><p>서로 상대가 맞힐 단어를 정하고, 더 적은 횟수로 맞히면 이겨요.</p>
@@ -411,7 +420,7 @@ Bad-word filter used only while building the list: badwords-list (MIT). ENABLE w
 
 <main id="shop" class="screen" hidden>
 <div class="top"><h1>스킨</h1><div class="chips"><button id="shopBack">돌아가기</button></div></div>
-<div class="card"><h2 id="wallet"></h2><p>오늘의 테마 20, 이어서 맞히면 하루마다 5씩 더(최대 30), 7일마다 50 추가, 이벤트 한 문제 10<span class="duel">, 대결 승리 10(하루 30까지)</span>, 타임 어택 한 단어 2(하루 20까지).</p><p id="shopSay" role="status">노코인은 이 게임에서만 쓰는 점수예요. 기록과 스킨은 이 기기의 이 브라우저에만 저장돼요.</p></div>
+<div class="card"><h2 id="wallet"></h2><p>출석 5에서 30, 오늘의 테마 20, 이어서 맞히면 하루마다 5씩 더(최대 30), 7일마다 50 추가, 이벤트 한 문제 10<span class="duel">, 대결 승리 10(하루 30까지)</span>, 타임 어택 한 단어 2(하루 20까지).</p><p id="shopSay" role="status">위스프는 이 게임에서만 쓰는 점수예요. 기록과 스킨은 이 기기의 이 브라우저에만 저장돼요.</p></div>
 <div id="skins"></div>
 </main>
 
@@ -427,7 +436,7 @@ Bad-word filter used only while building the list: badwords-list (MIT). ENABLE w
 <main id="game" class="screen" hidden>
 <div class="bar"><button id="leave">나가기</button><span id="time"></span><span id="score"></span></div>
 <div><p id="topic"></p><p id="say" role="status"></p></div>
-<div class="boards"><div class="side"><div class="board" id="mine"></div></div><div class="side" id="otherSide"><div class="board" id="theirs"></div><span>상대</span></div></div>
+<div class="boards"><div class="side"><div class="board" id="mine"></div><div id="hints" hidden><button id="suggest">단어 추천</button><div id="ideas"></div></div></div><div class="side" id="otherSide"><div class="board" id="theirs"></div><span>상대</span></div></div>
 <div class="keys" id="keys"></div>
 <button class="main" id="back" hidden>결과 보기</button>
 </main>
@@ -1116,6 +1125,16 @@ function randomWord(len2, rand2) {
   const a = WORDS[len2].A, i = rand2(a.length / len2) * len2;
   return a.slice(i, i + len2);
 }
+function suggest(len2, n, rand2) {
+  const out = [];
+  while (out.length < n) {
+    const word = randomWord(len2, rand2);
+    let isNew = true;
+    for (const x of out) if (x === word) isNew = false;
+    if (isNew) out.push(word);
+  }
+  return out;
+}
 function mark(guess2, secret) {
   const marks = [], left = {};
   for (let i = 0; i < secret.length; i++) {
@@ -1316,12 +1335,15 @@ function monthly(year, month2) {
 
 // src/progress.js
 var COIN = { daily: 20, streak: 5, streakMax: 30, week: 50, event: 10, rush: 2, rushCap: 20, duel: 10, duelCap: 30 };
+var ATTEND = [5, 5, 10, 10, 15, 15, 30];
 var newProgress = () => ({
   coins: 0,
   streak: 0,
   best: 0,
   lastDay: -9,
   // lastDay는 마지막으로 오늘의 테마를 맞힌 날
+  attendDay: -9,
+  attendRun: 0,
   doneDay: -9,
   doneWon: false,
   // 오늘의 테마를 끝낸 날
@@ -1335,6 +1357,15 @@ var newProgress = () => ({
 });
 var extra = (n, hard) => hard ? Math.floor(n * 3 / 2) : n;
 var streakNow = (p, day2) => p.lastDay >= day2 - 1 ? p.streak : 0;
+var attendNext = (p, day2) => p.attendDay >= day2 ? p.attendRun : p.attendDay === day2 - 1 ? p.attendRun + 1 : 1;
+function attend(p, day2) {
+  if (p.attendDay >= day2) return 0;
+  p.attendRun = attendNext(p, day2);
+  p.attendDay = day2;
+  const got = ATTEND[(p.attendRun - 1) % ATTEND.length];
+  p.coins += got;
+  return got;
+}
 function finishDaily(p, day2, won, hard) {
   if (p.doneDay >= day2) return 0;
   p.doneDay = day2;
@@ -5644,6 +5675,7 @@ var wins = [0, 0];
 var counted = false;
 var notice = "";
 var noticeTimer = 0;
+var ideas = [];
 var net = createNet({
   code(c) {
     $("waitSay").textContent = "친구에게 코드를 알려 주거나 링크를 보내 주세요. 친구가 들어오면 바로 시작해요.";
@@ -5788,7 +5820,10 @@ function show(v) {
   }
   if (v.rush && v.last && seen && seen.last !== v.last) tell(v.score > seen.score ? `${v.last.toUpperCase()} 맞혔어요!` : `정답은 ${v.last.toUpperCase()}였어요.`);
   if (v.phase === "end" && seen && seen.phase !== "end") reward(v);
-  if (!seen || seen.phase !== v.phase) looking = false;
+  if (!seen || seen.phase !== v.phase) {
+    looking = false;
+    ideas = [];
+  }
   seen = v;
   seenAt = now();
   if ($("game").hidden) screen("game");
@@ -5834,6 +5869,22 @@ function draw() {
   }
   board($("mine"), lines, n);
   board($("theirs"), Array.from({ length: v.tries }, (_, y) => v.otherRows[y] || { word: "" }), n);
+  $("hints").hidden = !(picking && !v.picked);
+  if ($("ideas").dataset.key !== ideas.join()) {
+    $("ideas").dataset.key = ideas.join();
+    $("ideas").textContent = "";
+    for (const w of ideas) {
+      const b = el("button", "", w);
+      b.type = "button";
+      b.onclick = () => {
+        typed = w;
+        notice = "";
+        draw();
+      };
+      $("ideas").append(b);
+    }
+  }
+  $("suggest").textContent = ideas.length ? "다른 단어 추천" : `${n}글자 단어 추천`;
   $("topic").textContent = [play?.title || "", v.hard ? "하드 모드" : ""].filter(Boolean).join(" · ");
   $("score").textContent = v.rush ? `맞힌 단어 ${v.score}개` : v.solo ? "" : `나 ${wins[0]} : ${wins[1]} 상대`;
   $("say").textContent = notice || line(v);
@@ -5880,7 +5931,7 @@ function ending(v) {
   $("again").hidden = kind === "daily" || left <= 0;
   if (kind === "event") $("again").textContent = `다음 문제 (${left}개 남음)`;
   $("earn").textContent = [
-    earned ? `노코인 ${earned}개를 받았어요. 지금 ${me.coins}개예요.` : "",
+    earned ? `위스프 ${earned}개를 받았어요. 지금 ${me.coins}개예요.` : "",
     kind === "daily" ? v.result === "win" ? `${me.streak}일 연속으로 맞혔어요.` : "연속 기록은 내일 다시 시작해요." : "",
     kind === "event" && left <= 0 ? "이 묶음을 모두 풀었어요!" : ""
   ].filter(Boolean).join(" ");
@@ -5973,6 +6024,10 @@ function join(text) {
   waiting("방에 들어가고 있어요.");
   net.join(c);
 }
+$("suggest").onclick = () => {
+  ideas = suggest(len(), 5, rand);
+  draw();
+};
 var DAYS = ["일", "월", "화", "수", "목", "금", "토"];
 var is = (name) => name + ((name.charCodeAt(name.length - 1) - 44032) % 28 ? "이에요." : "예요.");
 var packs = () => [weekly(day()), monthly((/* @__PURE__ */ new Date()).getFullYear(), month())];
@@ -5989,9 +6044,18 @@ function start(p) {
 function menu() {
   const t = day(), theme = daily(t), done = me.doneDay >= t, wd = weekday(t), next = daily(t + 1);
   for (const [k, v] of Object.entries(save.plays)) if (v.day < t - 40 || k[0] === "d" && k !== "d" + t) delete save.plays[k];
+  const got = me.attendDay >= t, n = attendNext(me, t), at = (n - 1) % ATTEND.length;
+  $("stamps").textContent = "";
+  ATTEND.forEach((c, i) => {
+    const x = el("span", i < at || i === at && got ? "got" : i === at ? "now" : "", `${i + 1}일`);
+    x.append(el("br"), String(c));
+    $("stamps").append(x);
+  });
+  $("attend").disabled = got;
+  $("attend").textContent = got ? `${n}일째 출석했어요` : `위스프 ${ATTEND[at]}개 받기`;
   $("streakChip").textContent = `연속 ${streakNow(me, t)}일`;
   $("streakChip").disabled = true;
-  $("coinChip").textContent = `노코인 ${me.coins} · 스킨`;
+  $("coinChip").textContent = `위스프 ${me.coins} · 스킨`;
   $("today").textContent = `${DAYS[wd]}요일, ${theme.name}`;
   $("todaySay").textContent = done ? `${me.doneWon ? "오늘 문제를 맞혔어요!" : "오늘은 아쉽게 놓쳤어요."} 내일은 ${is(next.name)}` : `${theme.en}에 어울리는 단어예요. 기회는 ${THEME_TRIES}번이에요.`;
   $("daily").textContent = done ? "내일 다시 열려요" : save.plays["d" + t]?.words.length ? "이어서 풀기" : `${theme.word.length}글자 문제 풀기`;
@@ -6001,11 +6065,11 @@ function menu() {
   $("rushSay").textContent = me.rushBest ? `타임 어택 최고 기록: ${me.rushBest}개` : "타임 어택은 3분 동안 많이 맞히기예요.";
   $("packs").textContent = "";
   packs().forEach((p, i) => {
-    const n = eventAt(me, p.id), b = el("button", "pack");
+    const n2 = eventAt(me, p.id), b = el("button", "pack");
     b.type = "button";
     b.dataset.pack = i;
-    b.append(el("span", "", `${i ? "이달의" : "이번 주"} ${p.name} (${p.en})`), el("span", "", n >= p.words.length ? "완료" : `${n}/${p.words.length}`));
-    b.disabled = n >= p.words.length;
+    b.append(el("span", "", `${i ? "이달의" : "이번 주"} ${p.name} (${p.en})`), el("span", "", n2 >= p.words.length ? "완료" : `${n2}/${p.words.length}`));
+    b.disabled = n2 >= p.words.length;
     b.onclick = () => start(nextEvent(p));
     $("packs").append(b);
   });
@@ -6014,20 +6078,20 @@ function wearNow() {
   document.body.dataset.skin = SKINS.some((s) => s.id === me.skin) ? me.skin : "cloud";
 }
 function shop() {
-  $("wallet").textContent = `내 노코인 ${me.coins}개`;
+  $("wallet").textContent = `내 위스프 ${me.coins}개`;
   $("skins").textContent = "";
   for (const s of SKINS) {
     const box = el("div", "skin");
     box.dataset.skin = s.id;
     const demo = el("div", "demo");
     [["m2", "A"], ["m1", "B"], ["m0", "C"]].forEach(([c, x]) => demo.append(el("span", "tile " + c, x)));
-    const own = me.skins[s.id], sale = onSale(s.id, month()), b = el("button", "", me.skin === s.id ? "입는 중" : own ? "입기" : sale ? `노코인 ${s.price}개로 사기` : `${s.season[0]}월에 열려요`);
+    const own = me.skins[s.id], sale = onSale(s.id, month()), b = el("button", "", me.skin === s.id ? "입는 중" : own ? "입기" : sale ? `위스프 ${s.price}개로 사기` : `${s.season[0]}월에 열려요`);
     b.type = "button";
     b.disabled = me.skin === s.id || !own && !sale;
     b.onclick = () => {
       const why = own ? "" : buy(me, s.id, month());
       if (why) {
-        $("shopSay").textContent = `노코인이 ${s.price - me.coins}개 더 있어야 해요.`;
+        $("shopSay").textContent = `위스프가 ${s.price - me.coins}개 더 있어야 해요.`;
         return;
       }
       wear(me, s.id);
@@ -6040,6 +6104,11 @@ function shop() {
     $("skins").append(box);
   }
 }
+$("attend").onclick = () => {
+  attend(me, day());
+  store();
+  menu();
+};
 $("coinChip").onclick = () => {
   shop();
   screen("shop");

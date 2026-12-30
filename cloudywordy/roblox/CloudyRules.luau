@@ -43,6 +43,18 @@ function R.randomWord(len: number, rand: Rand): string
 	return string.sub(a, i + 1, i + len)
 end
 
+-- 친구에게 낼 단어 추천. 서로 다른 단어 n개
+function R.suggest(len: number, n: number, rand: Rand): { string }
+	local out: { string } = {}
+	while #out < n do
+		local word = R.randomWord(len, rand)
+		if not table.find(out, word) then
+			table.insert(out, word)
+		end
+	end
+	return out
+end
+
 function R.mark(guess: string, secret: string): { number }
 	local marks, left = {}, {}
 	for i = 1, #secret do

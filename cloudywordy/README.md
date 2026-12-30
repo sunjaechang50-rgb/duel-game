@@ -1,4 +1,4 @@
-# Cloudywordy (웹 v1.3)
+# Cloudywordy (웹 v1.4)
 영어 단어 맞히기. 1대1에서는 서로 상대가 맞힐 단어를 정하고, 5분 안에 더 적은 횟수로 맞힌 사람이 이긴다(같으면 먼저 맞힌 사람).
 - `npm install`, `node tools/words.mjs`(단어 목록), `node build.mjs` → `dist/index.html`(전체), `dist/solo.html`(혼자 연습만).
 - `npm test` 규칙 점검. `LUAU=luau경로 npm test`면 웹과 로블록스 규칙이 같은지도 비교한다.
@@ -10,7 +10,7 @@
 | `src/rules.js` | `roblox/CloudyRules.luau` (ServerScriptService) | 완성. 같은 상황 13,200개에서 결과가 같음 |
 | `src/worddata.js`, `themedata.js` | `roblox/CloudyWords.luau`, `CloudyThemes.luau` (규칙 옆에) | 완성. `tools/words.mjs`가 함께 만듦 |
 | `src/daily.js` 오늘의 테마, 이벤트 | `roblox/CloudyDaily.luau` | 완성. 비교 확인 |
-| `src/progress.js` 노코인, 연속 기록, 스킨 | `roblox/CloudyProgress.luau` | 완성. 비교 확인. 표를 그대로 DataStore에 저장 |
+| `src/progress.js` 위스프, 연속 기록, 스킨 | `roblox/CloudyProgress.luau` | 완성. 비교 확인. 표를 그대로 DataStore에 저장 |
 | `src/skins.css` 스킨 색 | ScreenGui 색 표 | 새로 작성. 색 값은 그대로 씀 |
 | `src/config.js` 문의 받을 곳 | 로블록스는 글자 거르기(TextService)가 필요 | 새로 작성 |
 | `src/net.js`와 `main.js`의 "방장이 하는 일" | 서버 Script + RemoteEvent 하나 | 새로 작성 |

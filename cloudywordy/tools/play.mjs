@@ -19,7 +19,7 @@ const fits = async (p, n) => assert.ok(await p.evaluate(() => [...document.query
 async function longDuel() {                                       // 가장 좁은 화면에서 6글자 대결
   const a = await open(360, 640); await a.tap('#modes button:nth-child(3)'); await a.tap('#hard'); await a.tap('#host'); await a.waitForSelector('#code:visible');
   const b = await open(844, 390, url + '#' + await a.innerText('#code')); await b.waitForSelector('#game:visible');
-  await word(a, 'silver'); await word(b, 'garden'); await a.waitForTimeout(200); await word(a, 'orange'); assert.match(await b.innerText('#topic'), /하드 모드/); await word(b, 'silver');
+  assert.match(await b.innerText('#suggest'), /6글자/); await b.tap('#suggest'); await shot(b, 'pick-land'); await word(a, 'silver'); await word(b, 'garden'); await a.waitForTimeout(200); await word(a, 'orange'); assert.match(await b.innerText('#topic'), /하드 모드/); await word(b, 'silver');
   await a.waitForTimeout(200); await shot(a, 'long-small'); await fits(a, '360'); await fits(b, '844');
 }
 const secrets = async (p) => (await import('../src/daily.js')).daily(await p.evaluate(() => { const d = new Date(); return Math.round(Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()) / 864e5); })).word;
@@ -27,19 +27,19 @@ const at = async (date, w = 820, h = 1180, saved) => {               // 정해�
   const c = await br.newContext({ viewport: { width: w, height: h }, hasTouch: true, storageState: saved }); const p = await c.newPage(); p.setDefaultTimeout(9000);
   p.on('pageerror', (e) => errors.push(e.message)); await p.clock.install({ time: new Date(date) }); await p.goto(url); return p;
 };
-async function themes() {                                           // 테마 데이, 연속 기록, 노코인, 이벤트, 상점
-  let p = await at('2026-12-30T10:00:00'); await shot(p, 'home-pad2');
+async function themes() {                                           // 테마 데이, 연속 기록, 위스프, 이벤트, 상점
+  let p = await at('2026-12-30T10:00:00'); await shot(p, 'home-pad2'); await p.tap('#attend'); assert.match(await p.innerText('#coinChip'), /5/); assert.ok(await p.locator('#attend').isDisabled());
   await p.tap('#daily'); assert.match(await p.innerText('#topic'), /음식과 음료 \(Food & Drink\)/);
   const answer = await secrets(p), wrong = { 4: ['fuzz', 'jinx'], 5: ['fuzzy', 'jumbo'], 6: ['jigsaw', 'buzzer'] }[answer.length];
   await word(p, wrong[0]); assert.match(await say(p), /4번 남았어요/); await shot(p, 'daily');
   await p.reload(); assert.match(await p.innerText('#daily'), /이어서/); await p.tap('#daily'); assert.match(await say(p), /4번 남았어요/);   // 새로고침해도 기회가 그대로
-  await word(p, answer); assert.match(await p.innerText('#earn'), /노코인 20개.*1일 연속/s); assert.ok(await p.locator('#again').isHidden()); await shot(p, 'daily-end');
+  await word(p, answer); assert.match(await p.innerText('#earn'), /위스프 20개.*1일 연속/s); assert.ok(await p.locator('#again').isHidden()); await shot(p, 'daily-end');
   await p.tap('#quit'); assert.ok(await p.locator('#daily').isDisabled()); assert.match(await p.innerText('#todaySay'), /내일은 자연과 날씨예요/);
-  p = await at('2026-12-31T10:00:00', 390, 780, await p.context().storageState()); assert.match(await p.innerText('#streakChip'), /1일/);
-  await p.tap('#daily'); await word(p, await secrets(p)); assert.match(await p.innerText('#earn'), /노코인 25개.*지금 45개.*2일 연속/s); await p.tap('#quit');
+  p = await at('2026-12-31T10:00:00', 390, 780, await p.context().storageState()); assert.match(await p.innerText('#streakChip'), /1일/); await p.tap('#attend'); assert.match(await p.innerText('#attend'), /2일째/);
+  await p.tap('#daily'); await word(p, await secrets(p)); assert.match(await p.innerText('#earn'), /위스프 25개.*지금 55개.*2일 연속/s); await p.tap('#quit');
   await p.tap('[data-pack="1"]'); for (const [i, w] of ['winter', 'jolly', 'sleigh'].entries()) { await word(p, w); assert.match(await p.innerText('#earn'), /10개/); if (i < 2) await p.tap('#again'); }
-  await p.tap('#quit'); assert.match(await p.innerText('[data-pack="1"]'), /3\/10/); assert.match(await p.innerText('#coinChip'), /75/); await shot(p, 'home-phone');
-  await p.tap('#coinChip'); await p.locator('.skin', { hasText: '다크 코지' }).locator('button').tap(); assert.match(await p.innerText('#shopSay'), /25개 더/);
+  await p.tap('#quit'); assert.match(await p.innerText('[data-pack="1"]'), /3\/10/); assert.match(await p.innerText('#coinChip'), /85/); await shot(p, 'home-phone');
+  await p.tap('#coinChip'); await p.locator('.skin', { hasText: '다크 코지' }).locator('button').tap(); assert.match(await p.innerText('#shopSay'), /15개 더/);
   assert.ok(await p.locator('.skin', { hasText: '봄 파스텔' }).locator('button').isDisabled());
   await p.evaluate(() => { const s = JSON.parse(localStorage.cloudywordy); s.progress.coins = 999; localStorage.cloudywordy = JSON.stringify(s); }); await p.reload(); await p.tap('#coinChip');
   await p.locator('.skin', { hasText: '다크 코지' }).locator('button').tap(); assert.equal(await p.evaluate(() => document.body.dataset.skin), 'cozy'); assert.match(await p.innerText('#wallet'), /899/);
@@ -71,7 +71,8 @@ await a.tap('#host'); await a.waitForSelector('#code:visible'); const code = awa
 const b = await open(390, 780, url + '#' + code);                    // 초대 링크로 들어온다
 await b.waitForSelector('#game:visible'); await a.waitForSelector('#game:visible');
 await word(a, 'zzzzz'); assert.match(await say(a), /낼 수 없는/); for (let i = 0; i < 5; i++) await a.locator('[data-k="-"]').tap();
-await word(a, 'storm'); assert.match(await say(a), /정하고 있어요/); await shot(b, 'pick-phone');
+await word(a, 'storm'); assert.match(await say(a), /정하고 있어요/); await b.tap('#suggest'); assert.equal(await b.locator('#ideas button').count(), 5); await b.locator('#ideas button').first().tap();
+assert.equal((await b.innerText('#mine')).replace(/\s/g, '').toLowerCase(), (await b.locator('#ideas button').first().textContent())); await shot(b, 'pick-phone'); for (let i = 0; i < 5; i++) await b.locator('[data-k="-"]').tap();
 await word(b, 'cloud'); await a.waitForTimeout(300); assert.match(await say(a), /둘 다 정했어요/); assert.match(await a.innerText('#time'), /0:0[45]/);
 await word(b, 'house'); await word(b, 'plant'); await word(a, 'house');
 await word(b, 'worst'); await shot(b, 'play-phone'); await fits(b, '390'); await fits(a, '820'); await word(b, 'storm'); await a.waitForTimeout(300);

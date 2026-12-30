@@ -45,6 +45,14 @@ input::placeholder{color:var(--ink);opacity:.7}
 .switch span{font-size:15px;line-height:1.35}
 .join{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px}
 .pair{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+#attendCard{grid-column:1/-1}
+#stamps{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:5px;text-align:center;font-size:14px;line-height:1.25}
+#stamps span{background:var(--soft);border-radius:14px;padding:7px 0}
+#stamps .got{background:var(--hit);color:var(--hitink)}#stamps .now{box-shadow:inset 0 0 0 3px var(--deep)}
+#hints{display:grid;gap:10px;justify-items:center;max-width:460px}
+#hints button{background:var(--card)}#hints #suggest{background:var(--deep);color:var(--deepink)}
+#ideas{display:flex;flex-wrap:wrap;gap:8px;justify-content:center}
+#ideas button{text-transform:uppercase;letter-spacing:.05em;padding:8px 16px}
 #today{font-size:30px;line-height:1.15}
 .week{display:grid;grid-template-columns:repeat(auto-fit,minmax(118px,1fr));gap:2px 12px;font-size:15px}
 .week .now{color:var(--hitink);background:var(--hit);border-radius:99px;padding:0 10px;margin-left:-10px}
@@ -106,7 +114,7 @@ pre{white-space:pre-wrap;overflow-wrap:anywhere;max-height:240px;overflow:auto;f
 .skin button:disabled{opacity:1;background:var(--card);color:var(--ink)}
 .note{color:var(--on);width:100%}
 .solo-only .duel{display:none}
-@media(max-height:620px) and (orientation:landscape){.boards{gap:20px}.board{--t:min(calc((100dvh - 300px)/6),40px)!important;padding:6px;gap:3px}.key{min-height:36px}#game{gap:4px}.keys{gap:4px}#say,#topic{font-size:15px;min-height:20px}.bar button{min-height:36px}#time{font-size:24px}}
+@media(max-height:620px) and (orientation:landscape){.boards{gap:20px}.board{--t:min(calc((100dvh - 300px)/6),40px)!important;padding:6px;gap:3px}.key{min-height:36px}#game{gap:4px}#hints button{min-height:36px;padding:4px 12px}#hints{gap:4px;max-width:none}.keys{gap:4px}#say,#topic{font-size:15px;min-height:20px}.bar button{min-height:36px}#time{font-size:24px}}
 </style>
 </head>
 <body data-skin="cloud">
@@ -122,10 +130,11 @@ pre{white-space:pre-wrap;overflow-wrap:anywhere;max-height:240px;overflow:auto;f
 <div class="top"><h1>Cloudywordy</h1><div class="chips"><button id="streakChip"></button><button id="coinChip"></button></div></div>
 <p id="homeSay" class="card" role="status" hidden></p>
 <div class="grid">
+<section class="card" id="attendCard"><h2>출석 보상</h2><div id="stamps"></div><button class="main" id="attend"></button></section>
 <section class="card"><h2>오늘의 테마</h2><p id="today"></p><p id="todaySay"></p><button class="main" id="daily"></button><div class="week" id="week"></div></section>
 <section class="card"><h2>놀이 설정</h2>
 <div class="seg" id="modes" role="group" aria-label="글자 수"></div>
-<button class="switch" id="hard" role="switch" aria-checked="false"><i></i><span>하드 모드<br>찾은 글자는 꼭 쓰고, 없는 글자는 못 써요. 테마와 이벤트의 노코인은 1.5배예요.</span></button>
+<button class="switch" id="hard" role="switch" aria-checked="false"><i></i><span>하드 모드<br>찾은 글자는 꼭 쓰고, 없는 글자는 못 써요. 테마와 이벤트의 위스프는 1.5배예요.</span></button>
 <div class="pair"><button id="solo">혼자 연습</button><button id="rush">타임 어택</button></div><p id="rushSay"></p>
 </section>
 <section class="card duel"><h2>1대1 대결</h2><p>서로 상대가 맞힐 단어를 정하고, 더 적은 횟수로 맞히면 이겨요.</p>
@@ -149,7 +158,7 @@ pre{white-space:pre-wrap;overflow-wrap:anywhere;max-height:240px;overflow:auto;f
 
 <main id="shop" class="screen" hidden>
 <div class="top"><h1>스킨</h1><div class="chips"><button id="shopBack">돌아가기</button></div></div>
-<div class="card"><h2 id="wallet"></h2><p>오늘의 테마 20, 이어서 맞히면 하루마다 5씩 더(최대 30), 7일마다 50 추가, 이벤트 한 문제 10<span class="duel">, 대결 승리 10(하루 30까지)</span>, 타임 어택 한 단어 2(하루 20까지).</p><p id="shopSay" role="status">노코인은 이 게임에서만 쓰는 점수예요. 기록과 스킨은 이 기기의 이 브라우저에만 저장돼요.</p></div>
+<div class="card"><h2 id="wallet"></h2><p>출석 5에서 30, 오늘의 테마 20, 이어서 맞히면 하루마다 5씩 더(최대 30), 7일마다 50 추가, 이벤트 한 문제 10<span class="duel">, 대결 승리 10(하루 30까지)</span>, 타임 어택 한 단어 2(하루 20까지).</p><p id="shopSay" role="status">위스프는 이 게임에서만 쓰는 점수예요. 기록과 스킨은 이 기기의 이 브라우저에만 저장돼요.</p></div>
 <div id="skins"></div>
 </main>
 
@@ -165,7 +174,7 @@ pre{white-space:pre-wrap;overflow-wrap:anywhere;max-height:240px;overflow:auto;f
 <main id="game" class="screen" hidden>
 <div class="bar"><button id="leave">나가기</button><span id="time"></span><span id="score"></span></div>
 <div><p id="topic"></p><p id="say" role="status"></p></div>
-<div class="boards"><div class="side"><div class="board" id="mine"></div></div><div class="side" id="otherSide"><div class="board" id="theirs"></div><span>상대</span></div></div>
+<div class="boards"><div class="side"><div class="board" id="mine"></div><div id="hints" hidden><button id="suggest">단어 추천</button><div id="ideas"></div></div></div><div class="side" id="otherSide"><div class="board" id="theirs"></div><span>상대</span></div></div>
 <div class="keys" id="keys"></div>
 <button class="main" id="back" hidden>결과 보기</button>
 </main>

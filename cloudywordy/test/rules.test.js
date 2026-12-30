@@ -1,5 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import * as P from '../src/progress.js';
 import * as R from '../src/rules.js';
 const start = (forA, forB, mode = 'basic') => { const m = R.newMatch(mode, 0); assert.equal(R.pick(m, 0, forB, 1), ''); assert.equal(R.pick(m, 1, forA, 2), ''); assert.equal(m.phase, 'pick'); assert.equal(R.tick(m, 6.9, () => 0), false); assert.equal(R.tick(m, 7, () => 0), true); return m; };
 
@@ -80,4 +81,17 @@ test('타임 어택과 테마', () => {
   R.guess(m, 0, first, () => 5); assert.equal(m.score, 1); assert.equal(m.last, first); assert.equal(m.players[0].rows.length, 0); assert.equal(m.phase, 'play');
   R.tick(m, 180, () => 0); assert.equal(m.phase, 'end'); assert.equal(R.view(m, 0, 180).result, 'win');
   const t = R.newTheme('tiger', 0, false); for (const w of ['house', 'plant', 'bread', 'light', 'water']) R.guess(t, 0, w); assert.equal(t.phase, 'end'); assert.equal(t.winner, -1);
+});
+test('포기하기', () => {
+  let m = start('cloud', 'storm'); assert.equal(R.giveUp(m, 0), ''); assert.equal(m.winner, 1); assert.equal(R.view(m, 1, 3).reason, 'giveup'); assert.equal(R.view(m, 0, 3).answer, 'cloud'); assert.equal(R.giveUp(m, 1), 'late');
+  m = R.newMatch('basic', 0, false); assert.equal(R.giveUp(m, 0), 'late');                 // 단어를 정하는 동안에는 안 된다
+  m = start('cloud', 'storm'); R.guess(m, 0, 'house'); R.guess(m, 1, 'house'); R.guess(m, 0, 'plant'); R.guess(m, 0, 'cloud'); assert.equal(m.phase, 'play'); assert.equal(R.giveUp(m, 0), 'late'); assert.equal(R.giveUp(m, 1), ''); assert.equal(m.winner, 0);
+  m = R.newRush('basic', 0, false, () => 0); R.guess(m, 0, m.players[0].secret, () => 5); R.giveUp(m, 0); assert.equal(m.winner, 0);
+  m = R.newTheme('tiger', 0, false); R.giveUp(m, 0); assert.equal(m.winner, -1);
+});
+test('포기해서는 위스프를 모을 수 없다', () => {
+  const p = P.newProgress();
+  assert.equal(P.finishDuel(p, 1, false, 3, true), 0); assert.equal(P.finishDuel(p, 1, true, 0, false), 0); assert.equal(P.finishDuel(p, 1, false, 1, false), 3); assert.equal(P.finishDuel(p, 1, true, 1, false), 10);
+  const q = P.newProgress(); for (let i = 0; i < 5; i++) assert.equal(P.finishEvent(q, 'w', 5, 30, false, false, i === 0), 0);
+  const r = P.newProgress(); for (let i = 0; i < 5; i++) assert.equal(P.finishEvent(r, 'w', 5, 30, false, false, false), i === 4 ? 30 : 0);
 });

@@ -66,6 +66,7 @@ function act(who, what, word) {
   let why = '';
   if (what === 'pick') why = R.pick(match, who, w, now());
   else if (what === 'guess') { why = R.guess(match, who, w, rand); if (!why && play?.key) { save.plays[play.key].words.push(w); store(); } }
+  else if (what === 'giveup') why = R.giveUp(match, who);
   else if (what === 'again') { if (R.again(match, who) || (role === 'solo' && match.phase === 'end')) { if (play?.kind === 'event') play = nextEvent(play.pack); return begin(); } }
   else return;
   if (why) { if (who === 0) complain(why); else net.send({ t: 'no', why }); return; }
@@ -93,7 +94,7 @@ const screen = (id) => { for (const s of ['home', 'wait', 'game', 'shop']) $(s).
 
 function home(why = '') {
   net.close(); role = ''; match = seen = play = null; typed = shown = ''; wins = [0, 0];
-  $('end').hidden = true; menu(); screen('home');
+  $('end').hidden = $('sure').hidden = true; menu(); screen('home');
   $('homeSay').hidden = !why; $('homeSay').textContent = why;
 }
 function complain(why) {
@@ -106,11 +107,11 @@ function complain(why) {
 function tell(text) { notice = text; clearTimeout(noticeTimer); noticeTimer = setTimeout(() => { notice = ''; draw(); }, 2500); }
 // 끝났을 때 한 번만 부른다.
 function reward(v) {
-  const won = v.result === 'win', kind = play?.kind;
-  if (!v.solo) earned = P.finishDuel(me, day(), won, v.rows.length);
+  const won = v.result === 'win', kind = play?.kind, gaveUp = v.reason === 'giveup' && !won;
+  if (!v.solo) earned = P.finishDuel(me, day(), won, v.rows.length, gaveUp);
   else if (kind === 'rush') earned = P.finishRush(me, day(), v.score);
   else if (kind === 'daily') earned = P.finishDaily(me, play.day, won, v.hard);
-  else if (kind === 'event') earned = P.finishEvent(me, play.pack.id, play.pack.words.length, play.pack.bonus, won, v.hard);
+  else if (kind === 'event') earned = P.finishEvent(me, play.pack.id, play.pack.words.length, play.pack.bonus, won, v.hard, gaveUp);
   if (play?.key) delete save.plays[play.key];
   store();
 }
@@ -176,6 +177,8 @@ function draw() {
   $('score').textContent = v.rush ? `맞힌 단어 ${v.score}개` : v.solo ? '' : `나 ${wins[0]} : ${wins[1]} 상대`;
   $('say').textContent = notice || line(v);
   $('back').hidden = !(v.phase === 'end' && looking); $('keys').hidden = v.phase === 'end';
+  $('giveup').hidden = v.phase !== 'play' || v.solved;
+  if ($('giveup').hidden) $('sure').hidden = true;                    // 묻는 사이에 끝났을 때
   keys(v, typing);
   clock();
   ending(v);
@@ -202,7 +205,8 @@ function ending(v) {
   if (v.phase !== 'end') { $('shareBox').hidden = true; return; }
   $('endTitle').textContent = v.solo ? (v.result === 'win' ? '맞혔어요!' : '아쉬워요') : { win: '이겼어요!', lose: '졌어요', draw: '무승부' }[v.result];
   const mine = v.rows.length, other = v.otherRows.length;
-  $('endWhy').textContent = v.solo ? (v.result === 'win' ? `${mine}번 만에 찾았어요.` : v.reason === 'time' ? '시간이 다 됐어요.' : `기회 ${v.tries}번을 다 썼어요.`)
+  $('endWhy').textContent = v.solo ? (v.result === 'win' ? `${mine}번 만에 찾았어요.` : v.reason === 'giveup' ? '이번 문제는 포기했어요.' : v.reason === 'time' ? '시간이 다 됐어요.' : `기회 ${v.tries}번을 다 썼어요.`)
+    : v.reason === 'giveup' ? (v.result === 'win' ? '상대가 포기했어요.' : '이번 판은 포기했어요.')
     : v.result === 'draw' ? '둘 다 못 맞혔어요.'
     : v.solved && v.otherSolved ? `나는 ${mine}번, 상대는 ${other}번 만에 맞혔어요.`
     : v.result === 'win' ? `${mine}번 만에 먼저 맞혔어요.` : `상대가 ${other}번 만에 먼저 맞혔어요.`;
@@ -217,7 +221,7 @@ function ending(v) {
   if (kind === 'event') $('again').textContent = `다음 문제 (${left}개 남음)`;
   $('earn').textContent = [earned ? `위스프 ${earned}개를 받았어요. 지금 ${me.coins}개예요.` : '',
     kind === 'daily' ? (v.result === 'win' ? `${me.streak}일 연속으로 맞혔어요.` : '연속 기록은 내일 다시 시작해요.') : '',
-    kind === 'event' && left <= 0 ? '이 묶음을 모두 풀었어요!' : ''].filter(Boolean).join(' ');
+    kind === 'event' && left <= 0 ? (P.eventAt(me, play.pack.id + '-quit') ? '묶음을 마쳤어요. 포기한 문제가 있어서 보너스는 없어요.' : '이 묶음을 모두 풀었어요!') : ''].filter(Boolean).join(' ');
   $('earn').hidden = !$('earn').textContent;
 }
 
@@ -255,7 +259,8 @@ function press(k) {
   notice = ''; draw();
 }
 addEventListener('keydown', (e) => {
-  if ($('game').hidden || !$('end').hidden || e.ctrlKey || e.metaKey || e.altKey) return;
+  if (!$('sure').hidden && e.key === 'Escape') { $('sure').hidden = true; return; }
+  if ($('game').hidden || !$('end').hidden || !$('sure').hidden || e.ctrlKey || e.metaKey || e.altKey) return;
   // 한글 입력 상태에서도 되도록 글자 대신 키 위치를 본다.
   const k = e.key === 'Enter' ? '+' : e.key === 'Backspace' ? '-' : /^[a-z]$/i.test(e.key) ? e.key.toLowerCase() : /^Key[A-Z]$/.test(e.code) ? e.code[3].toLowerCase() : '';
   if (!k || (k === '+' && e.target.closest?.('button:focus-visible'))) return;
@@ -349,12 +354,19 @@ wearNow(); menu();
 $('host').onclick = () => { role = 'host'; waiting('방을 만들고 있어요.'); net.host(); };
 $('joinForm').onsubmit = (e) => { e.preventDefault(); $('joinCode').blur(); join($('joinCode').value); };
 $('cancel').onclick = $('leave').onclick = $('quit').onclick = () => home();
+const SURE = {
+  solo: '정답을 보고 이번 문제를 끝내요.', rush: '지금까지 맞힌 단어 수로 끝내요.',
+  daily: '오늘 문제는 다시 풀 수 없고, 연속 기록도 끊겨요.', event: '이 문제는 다시 풀 수 없고, 이 묶음의 완료 보너스도 못 받아요.',
+};
+$('giveup').onclick = () => { $('sureSay').textContent = SURE[play?.kind] || '상대가 이기고, 나는 위스프를 못 받아요.'; $('sure').hidden = false; $('keep').focus(); };
+$('keep').onclick = () => { $('sure').hidden = true; };
+$('giveNow').onclick = () => { $('sure').hidden = true; send('giveup'); };
 $('look').onclick = () => { looking = true; draw(); };
 $('back').onclick = () => { looking = false; draw(); };
 $('share').onclick = async () => {
   const v = seen, other = v.otherRows.length;
-  const result = v.rush ? `${v.score}개 맞혔어요` : v.solo ? (v.solved ? `${v.rows.length}번 만에 맞혔어요` : '못 맞혔어요')
-    : `${{ win: '이겼어요', lose: '졌어요', draw: '무승부' }[v.result]} (나 ${v.solved ? v.rows.length + '번' : '못 맞힘'}, 상대 ${v.otherSolved ? other + '번' : '못 맞힘'})`;
+  const result = v.rush ? `${v.score}개 맞혔어요` : v.solo ? (v.solved ? `${v.rows.length}번 만에 맞혔어요` : v.reason === 'giveup' ? '포기했어요' : '못 맞혔어요')
+    : `${{ win: '이겼어요', lose: '졌어요', draw: '무승부' }[v.result]} (나 ${v.solved ? v.rows.length + '번' : v.reason === 'giveup' && v.result === 'lose' ? '포기' : '못 맞힘'}, 상대 ${v.otherSolved ? other + '번' : v.reason === 'giveup' && v.result === 'win' ? '포기' : '못 맞힘'})`;
   const text = shareText({ title: `${v.solo ? play.title : '1대1'} ${len()}글자`, hard: v.hard, result, rows: v.rush ? [] : v.rows, seconds: v.rush ? -1 : spent, coins: earned, url: document.body.classList.contains('solo-only') ? '' : location.origin + location.pathname });
   try { await navigator.clipboard.writeText(text); $('share').textContent = '복사했어요'; }
   catch { $('shareBox').hidden = false; $('shareBox').value = text; $('shareBox').select(); $('share').textContent = '아래 글을 복사해 주세요'; }

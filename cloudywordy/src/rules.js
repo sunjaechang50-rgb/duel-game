@@ -166,6 +166,15 @@ function judge(m) {
   }
   if (a.rows.length >= m.tries && b.rows.length >= m.tries) finish(m, -1, 'tries');
 }
+// 포기하기. 대결은 상대가 이긴다. 이미 맞혔으면 포기할 수 없다.
+export function giveUp(m, who) {
+  if (m.phase !== 'play' || m.players[who].solved) return 'late';
+  let winner = -1;
+  if (!m.solo) winner = 1 - who;
+  else if (m.rush && m.score > 0) winner = 0;                        // 타임 어택은 지금까지 맞힌 만큼 인정한다
+  finish(m, winner, 'giveup');
+  return '';
+}
 export function tick(m, now, rand) {
   if (now < m.until) return false;
   if (m.phase === 'pick') {

@@ -37,12 +37,14 @@ export function finishDaily(p, day, won, hard) {
 }
 // 이벤트 문제는 순서대로 한 번씩 푼다. 틀려도 다음으로 넘어가고, 모두 끝내면 보너스를 준다.
 export const eventAt = (p, id) => p.events[id] || 0;
-export function finishEvent(p, id, size, bonus, won, hard) {
+// 하나라도 포기한 묶음(gaveUp)은 보너스가 없다. events에 '이름-quit'으로 적어 둔다.
+export function finishEvent(p, id, size, bonus, won, hard, gaveUp) {
   const n = eventAt(p, id);
   if (n >= size) return 0;
   p.events[id] = n + 1;
+  if (gaveUp) p.events[id + '-quit'] = 1;
   let got = won ? extra(COIN.event, hard) : 0;
-  if (n + 1 === size) got += bonus;
+  if (n + 1 === size && eventAt(p, id + '-quit') === 0) got += bonus;
   p.coins += got;
   return got;
 }
@@ -54,12 +56,13 @@ export function finishRush(p, day, score) {
   p.rushToday += got; p.coins += got;
   return got;
 }
-// 이기면 10, 지거나 비기면 3. 한 번도 추측하지 않았으면 못 받는다. 하루 한도는 합쳐서 센다.
-export function finishDuel(p, day, won, tries) {
+// 이기면 10, 지거나 비기면 3. 포기한 사람(gaveUp)과 한 번도 추측하지 않은 사람은 이겨도 못 받는다. 하루 한도는 합쳐서 센다.
+export function finishDuel(p, day, won, tries, gaveUp) {
   newDay(p, day);
   let want = 0;
-  if (won) want = COIN.duel;
-  else if (tries > 0) want = COIN.duelLoss;
+  if (gaveUp || tries === 0) want = 0;
+  else if (won) want = COIN.duel;
+  else want = COIN.duelLoss;
   const got = Math.min(want, COIN.duelCap - p.duelToday);
   p.duelToday += got; p.coins += got;
   return got;

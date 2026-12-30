@@ -54,14 +54,18 @@ end
 function P.eventAt(p: Progress, id: string): number
 	return p.events[id] or 0
 end
-function P.finishEvent(p: Progress, id: string, size: number, bonus: number, won: boolean, hard: boolean): number
+-- 하나라도 포기한 묶음(gaveUp)은 보너스가 없다. events에 "이름-quit"으로 적어 둔다.
+function P.finishEvent(p: Progress, id: string, size: number, bonus: number, won: boolean, hard: boolean, gaveUp: boolean): number
 	local n = P.eventAt(p, id)
 	if n >= size then
 		return 0
 	end
 	p.events[id] = n + 1
+	if gaveUp then
+		p.events[id .. "-quit"] = 1
+	end
 	local got = if won then extra(COIN.event, hard) else 0
-	if n + 1 == size then
+	if n + 1 == size and P.eventAt(p, id .. "-quit") == 0 then
 		got += bonus
 	end
 	p.coins += got
@@ -80,10 +84,10 @@ function P.finishRush(p: Progress, day: number, score: number): number
 	p.coins += got
 	return got
 end
--- 이기면 10, 지거나 비기면 3. 한 번도 추측하지 않았으면 못 받는다. 하루 한도는 합쳐서 센다.
-function P.finishDuel(p: Progress, day: number, won: boolean, tries: number): number
+-- 이기면 10, 지거나 비기면 3. 포기한 사람(gaveUp)과 한 번도 추측하지 않은 사람은 이겨도 못 받는다. 하루 한도는 합쳐서 센다.
+function P.finishDuel(p: Progress, day: number, won: boolean, tries: number, gaveUp: boolean): number
 	newDay(p, day)
-	local got = math.min(if won then COIN.duel elseif tries > 0 then COIN.duelLoss else 0, COIN.duelCap - p.duelToday)
+	local got = math.min(if gaveUp or tries == 0 then 0 elseif won then COIN.duel else COIN.duelLoss, COIN.duelCap - p.duelToday)
 	p.duelToday += got
 	p.coins += got
 	return got

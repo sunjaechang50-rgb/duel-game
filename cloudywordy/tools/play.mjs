@@ -90,11 +90,22 @@ await a.waitForFunction(() => document.querySelector('#say').textContent.include
 const c = await open(390, 780); await c.fill('#joinCode', code); await c.tap('#joinForm button'); await c.waitForSelector('#homeSay:visible', { timeout: 25000 }); console.log('세 번째 사람:', await c.innerText('#homeSay'));
 await b.tap('#leave'); await a.waitForSelector('#home:visible', { timeout: 25000 }); console.log('상대가 나감:', await a.innerText('#homeSay'));
 }
+async function give() {                                             // 포기하기: 대결(양쪽), 이벤트, 오늘의 테마, 타임 어택
+  const a = await open(360, 640); await a.tap('#host'); await a.waitForSelector('#code:visible'); const b = await open(844, 390, url + '#' + await a.innerText('#code')); await b.waitForSelector('#game:visible');
+  assert.ok(await a.locator('#giveup').isHidden()); await word(a, 'storm'); await word(b, 'cloud'); await a.waitForSelector('#giveup:visible'); await word(a, 'house'); await word(b, 'plant'); await shot(a, 'give-bar'); await shot(b, 'give-land');
+  for (const p of [a, b]) { const o = await p.evaluate(() => [document.documentElement.scrollWidth - innerWidth, document.documentElement.scrollHeight - innerHeight]); assert.ok(o[0] <= 0 && o[1] <= 0, '넘침 ' + o); }
+  await b.tap('#giveup'); await b.tap('#keep'); assert.ok(await b.locator('#sure').isHidden()); assert.ok(await a.locator('#end').isHidden());   // 취소하면 그대로
+  await b.tap('#giveup'); await shot(b, 'give-sure-land'); await a.tap('#giveup'); await shot(a, 'give-sure'); await b.tap('#giveNow'); await a.waitForSelector('#end:visible'); await b.waitForSelector('#end:visible');
+  assert.ok(await a.locator('#sure').isHidden()); assert.match(await a.innerText('#endWhy'), /상대가 포기/); assert.match(await a.innerText('#earn'), /10개/); assert.equal(await b.innerText('#endTitle'), '졌어요'); assert.ok(await b.locator('#earn').isHidden()); await shot(b, 'give-end');
+  const p = await at('2026-12-31T10:00:00', 390, 780), quit = async () => { await p.tap('#giveup'); await p.tap('#giveNow'); };
+  await p.tap('[data-pack="1"]'); for (let i = 0; i < 10; i++) { if (i) await p.tap('#again'); await quit(); } assert.match(await p.innerText('#earn'), /보너스는 없어요/); await p.tap('#quit'); assert.match(await p.innerText('#coinChip'), /위스프 0 /);
+  await p.tap('#daily'); await quit(); await p.tap('#quit'); assert.ok(await p.locator('#daily').isDisabled()); await p.tap('#rush'); await shot(p, 'give-rush'); await quit(); assert.match(await p.innerText('#endTitle'), /0개/);
+}
 async function solo([w, h, n]) {
   const p = await open(w, h); await p.tap('#modes button:nth-child(3)'); await p.tap('#solo'); await word(p, 'cloudy');
   const o = await p.evaluate(() => [document.documentElement.scrollWidth - innerWidth, document.documentElement.scrollHeight - innerHeight]); console.log(n, '넘침', o); await shot(p, n);
   for (const x of ['orange', 'silver', 'window', 'garden', 'pocket']) await word(p, x); if (n === 'solo-pc') assert.ok(await p.locator('#end').isVisible());
 }
 const sizes = [[360, 640, 'solo-small'], [1280, 720, 'solo-pc'], [844, 390, 'solo-land'], [1180, 820, 'solo-padland']];
-await Promise.all([duel(), longDuel(), themes(), rushHard(), skins(), ...sizes.map(solo)]);
+await Promise.all([duel(), longDuel(), themes(), rushHard(), skins(), give(), ...sizes.map(solo)]);
 console.log('오류', errors); await br.close(); process.exit(errors.length ? 1 : 0);

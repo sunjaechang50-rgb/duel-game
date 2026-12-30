@@ -260,6 +260,20 @@ function R.limit(m: Match, who: number): number
 	local other = m.players[3 - who]
 	return if not m.solo and other.solved then #other.rows - 1 else m.tries
 end
+-- 포기하기. 대결은 상대가 이긴다. 이미 맞혔으면 포기할 수 없다.
+function R.giveUp(m: Match, who: number): string
+	if m.phase ~= "play" or m.players[who].solved then
+		return "late"
+	end
+	local winner = 0
+	if not m.solo then
+		winner = 3 - who
+	elseif m.rush and m.score > 0 then
+		winner = 1 -- 타임 어택은 지금까지 맞힌 만큼 인정한다
+	end
+	finish(m, winner, "giveup")
+	return ""
+end
 function R.tick(m: Match, now: number, rand: Rand): boolean
 	if now < m.until_ then
 		return false

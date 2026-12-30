@@ -32,7 +32,7 @@ input::placeholder{color:var(--ink);opacity:.7}
 .chips button{background:var(--card);min-height:44px}
 .card{background:var(--card);border-radius:32px;padding:20px;width:100%;display:grid;gap:12px;align-content:start}
 .card h2{font-size:23px;line-height:1.2}
-#wait .card,#end .card{max-width:520px}
+#wait .card,#end .card,#sure .card{max-width:520px}
 .grid{width:100%;display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,340px),1fr));gap:16px}
 .seg{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
 .seg button{padding:8px 4px}
@@ -70,7 +70,8 @@ pre{white-space:pre-wrap;overflow-wrap:anywhere;max-height:240px;overflow:auto;f
 #code{font-size:clamp(40px,12vw,64px);letter-spacing:.12em;text-align:center;line-height:1.1;user-select:text;-webkit-user-select:text}
 #game{justify-content:space-between;gap:8px;height:100%}
 .bar{width:100%;display:grid;grid-template-columns:1fr auto 1fr;align-items:center;gap:8px;color:var(--on)}
-.bar button{justify-self:start;min-height:44px;padding:6px 16px;background:var(--card)}
+.out{display:flex;gap:6px}
+.bar button{flex:none;white-space:nowrap;min-height:44px;padding:6px 12px;background:var(--card)}
 #time{font-size:34px;line-height:1;text-shadow:0 2px 0 var(--shade);font-variant-numeric:tabular-nums}
 #time.low{color:#fff;background:#b82a14;border-radius:99px;padding:4px 14px;text-shadow:none}
 #score{justify-self:end;text-align:right}
@@ -102,8 +103,9 @@ pre{white-space:pre-wrap;overflow-wrap:anywhere;max-height:240px;overflow:auto;f
 .key.wide{flex:1.7 1 0;max-width:96px;font-size:16px;background:var(--deep);color:var(--deepink)}
 .key.m0{background:var(--keyoff);color:var(--keyoffink)}.key.m1{background:var(--near);color:var(--nearink)}.key.m2{background:var(--hit);color:var(--hitink)}
 .key:disabled{opacity:1}.key.wide:disabled{opacity:.55}
-#end{position:fixed;inset:0;background:#0b1a30a6;display:grid;place-items:center;padding:16px;overflow:auto;z-index:2}
+#end,#sure{position:fixed;inset:0;background:#0b1a30a6;display:grid;place-items:center;padding:16px;overflow:auto;z-index:2}
 #end .card{text-align:center}
+#sure h2{font-size:30px}
 #end h2{font-size:42px;line-height:1.1}
 #end b{font-weight:400;color:var(--ink);text-transform:uppercase;font-size:24px;letter-spacing:.06em}
 #earn{background:var(--soft);border-radius:18px;padding:10px}
@@ -116,7 +118,7 @@ pre{white-space:pre-wrap;overflow-wrap:anywhere;max-height:240px;overflow:auto;f
 .skin button:disabled{opacity:1;background:var(--card);color:var(--ink)}
 .note{color:var(--on);width:100%}
 .solo-only .duel{display:none}
-@media(max-height:620px) and (orientation:landscape){.boards{gap:20px}.board{--t:min(calc((100dvh - 300px)/6),40px)!important;padding:6px;gap:3px}.key{min-height:36px}#game{gap:4px}#hints button{min-height:36px;padding:4px 12px}#hints{gap:4px;max-width:calc(100vw - 32px)}#ideas{flex-wrap:nowrap;overflow-x:auto;min-height:36px;max-width:100%;justify-content:safe center}#ideas button{flex:none}#findSay{min-height:20px;font-size:15px;line-height:1.3}.keys{gap:4px}#say,#topic{font-size:15px;min-height:20px}.bar button{min-height:36px}#time{font-size:24px}}
+@media(max-height:620px) and (orientation:landscape){.boards{gap:20px}.board{--t:min(calc((100dvh - 286px)/6),40px)!important;padding:6px;gap:3px;border-radius:16px}#theirs{--t:min(calc((100dvh - 300px)/9),26px)!important;padding:6px;gap:2px;border-radius:14px}#topic:empty{display:none}.key{min-height:36px}#game{gap:4px}#hints button{min-height:36px;padding:4px 12px}#hints{gap:4px;max-width:calc(100vw - 32px)}#ideas{flex-wrap:nowrap;overflow-x:auto;min-height:36px;max-width:100%;justify-content:safe center}#ideas button{flex:none}#findSay{min-height:20px;font-size:15px;line-height:1.3}.keys{gap:4px}#say,#topic{font-size:15px;min-height:20px}.bar button{min-height:36px}#time{font-size:24px}}
 </style>
 </head>
 <body data-skin="cloud">
@@ -160,7 +162,7 @@ pre{white-space:pre-wrap;overflow-wrap:anywhere;max-height:240px;overflow:auto;f
 
 <main id="shop" class="screen" hidden>
 <div class="top"><h1>스킨</h1><div class="chips"><button id="shopBack">돌아가기</button></div></div>
-<div class="card"><h2 id="wallet"></h2><p>출석 5에서 30, 오늘의 테마 20, 이어서 맞히면 하루마다 5씩 더(최대 30), 7일마다 50 추가, 이벤트 한 문제 10<span class="duel">, 대결 승리 10, 지거나 비기면 3(하루 30까지)</span>, 타임 어택 한 단어 2(하루 20까지).</p><p id="shopSay" role="status">위스프는 이 게임에서만 쓰는 점수예요. 기록과 스킨은 이 기기의 이 브라우저에만 저장돼요.</p></div>
+<div class="card"><h2 id="wallet"></h2><p>출석 5에서 30, 오늘의 테마 20, 이어서 맞히면 하루마다 5씩 더(최대 30), 7일마다 50 추가, 이벤트 한 문제 10<span class="duel">, 대결 승리 10, 지거나 비기면 3(하루 30까지, 포기하면 없음)</span>, 타임 어택 한 단어 2(하루 20까지).</p><p id="shopSay" role="status">위스프는 이 게임에서만 쓰는 점수예요. 기록과 스킨은 이 기기의 이 브라우저에만 저장돼요.</p></div>
 <div id="skins"></div>
 </main>
 
@@ -174,12 +176,17 @@ pre{white-space:pre-wrap;overflow-wrap:anywhere;max-height:240px;overflow:auto;f
 </main>
 
 <main id="game" class="screen" hidden>
-<div class="bar"><button id="leave">나가기</button><span id="time"></span><span id="score"></span></div>
+<div class="bar"><div class="out"><button id="leave">나가기</button><button id="giveup">포기</button></div><span id="time"></span><span id="score"></span></div>
 <div><p id="topic"></p><p id="say" role="status"></p></div>
 <div class="boards"><div class="side"><div class="board" id="mine"></div><div id="hints" hidden><p id="findSay" role="status"></p><div id="ideas"></div><div class="row"><button id="suggest">단어 추천</button><button class="main" id="give">이 단어로 내기</button></div></div></div><div class="side" id="otherSide"><div class="board" id="theirs"></div><span>상대</span></div></div>
 <div class="keys" id="keys"></div>
 <button class="main" id="back" hidden>결과 보기</button>
 </main>
+
+<div id="sure" role="alertdialog" aria-modal="true" aria-labelledby="sureTitle" aria-describedby="sureSay" hidden><div class="card">
+<h2 id="sureTitle">포기할까요?</h2><p id="sureSay"></p>
+<button class="main" id="keep">계속 풀기</button><button id="giveNow">포기하기</button>
+</div></div>
 
 <div id="end" role="dialog" aria-modal="true" aria-labelledby="endTitle" hidden><div class="card">
 <h2 id="endTitle"></h2><p id="endWhy"></p><p id="endWords"></p><p id="earn"></p>

@@ -41,16 +41,17 @@ test('대결 규칙이 같다', { skip: !process.env.LUAU }, () => {
       const secret = m.players[who].secret;
       let w = m.phase === 'play' && rnd(8) === 0 ? secret : rnd(10) ? any(len) : 'zzzzzz'.slice(0, len);
       if (m.phase === 'play' && rnd(2)) for (let t = 0; t < 60; t++) { const c = any(len); if ([...c].filter((x, i) => x === secret[i]).length >= 2) { w = c; break; } }
-      const op = m.phase === 'pick' ? (rnd(3) ? 'pick' : 'tick') : m.phase === 'play' ? (rnd(14) ? 'guess' : 'tick') : 'again';
+      const op = m.phase === 'pick' ? (rnd(3) ? 'pick' : 'tick') : m.phase === 'play' ? (rnd(14) ? 'guess' : rnd(2) ? 'giveUp' : 'tick') : 'again';
       if (op === 'pick') { out = R.pick(m, who, w, now); lua.push(`o=R.pick(m,${who + 1},"${w}",${now})`); }
       if (op === 'guess') { k = rnd(1000); out = R.guess(m, who, w, rand); reasons[out.split(' ')[0]] = 1; lua.push(`o=R.guess(m,${who + 1},"${w}",${f()})`); }
       if (op === 'tick') { now += rnd(m.phase === 'pick' ? 12 : 200); k = rnd(1000); out = R.tick(m, now, rand); lua.push(`o=R.tick(m,${now},${f()})`); }
+      if (op === 'giveUp') { out = R.giveUp(m, who); if (!out) reasons.giveUp = 1; lua.push(`o=R.giveUp(m,${who + 1})`); }
       if (op === 'again') { out = R.again(m, who); lua.push(`o=R.again(m,${who + 1})`); }
       want.push([out, show(R.view(m, 0, now)), show(R.view(m, 1, now))].join('|'));
       lua.push(`p(o,${now})`);
     }
   }
-  for (const r of ['', 'word', 'hit', 'near', 'miss']) assert.ok(reasons[r], r + ' 상황이 나오지 않음');
+  for (const r of ['', 'word', 'hit', 'near', 'miss', 'giveUp']) assert.ok(reasons[r], r + ' 상황이 나오지 않음');
   compare('rules', `local R=require("./CloudyRules")
 local function rows(rs) local t={} for i,r in rs do t[i]=r.word..table.concat(r.marks) end return table.concat(t,"/") end
 local function show(v) local t={${FIELDS.map((k) => 'v.' + k).join(',')},rows(v.rows),rows(v.otherRows)} for i,x in t do t[i]=tostring(x) end return table.concat(t,",") end
@@ -78,9 +79,9 @@ test('위스프와 스킨이 같다', { skip: !process.env.LUAU }, () => {
     switch (rnd(7)) {
       case 6: o = P.attend(p, day); c = `attend(p,${day})`; break;
       case 0: case 1: o = P.finishDaily(p, day, a, h); c = `finishDaily(p,${day},${a},${h})`; break;
-      case 2: { const e = 'w' + Math.floor(day / 7); o = P.finishEvent(p, e, 5, 30, a, h); c = `finishEvent(p,"${e}",5,30,${a},${h})`; break; }
+      case 2: { const e = 'w' + Math.floor(day / 7); const q = rnd(6) === 0; o = P.finishEvent(p, e, 5, 30, a, h, q); c = `finishEvent(p,"${e}",5,30,${a},${h},${q})`; break; }
       case 3: o = P.finishRush(p, day, sc); c = `finishRush(p,${day},${sc})`; break;
-      case 4: o = P.finishDuel(p, day, a, sc % 3); c = `finishDuel(p,${day},${a},${sc % 3})`; break;
+      case 4: { const q = rnd(4) === 0; o = P.finishDuel(p, day, a, sc % 3, q); c = `finishDuel(p,${day},${a},${sc % 3},${q})`; break; }
       default: o = P.buy(p, id, mo) + P.wear(p, id); c = `buy(p,"${id}",${mo})..P.wear(p,"${id}")`;
     }
     want.push([o, p.coins, P.streakNow(p, day), p.best, p.rushBest, p.skin, P.attendNext(p, day + 1)].join(',')); lua.push(`o=P.${c} s(o,${day})`);

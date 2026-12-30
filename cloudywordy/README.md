@@ -1,4 +1,4 @@
-# Cloudywordy (웹 v1.5)
+# Cloudywordy (웹 v1.6)
 영어 단어 맞히기. 1대1에서는 서로 상대가 맞힐 단어를 정하고, 5분 안에 더 적은 횟수로 맞힌 사람이 이긴다(같으면 먼저 맞힌 사람).
 - `npm install`, `node tools/words.mjs`(단어 목록), `node build.mjs` → `dist/index.html`(전체), `dist/solo.html`(혼자 연습만).
 - `npm test` 규칙 점검. `LUAU=luau경로 npm test`면 웹과 로블록스 규칙이 같은지도 비교한다.

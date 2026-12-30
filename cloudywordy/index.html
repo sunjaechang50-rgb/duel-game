@@ -3,104 +3,158 @@
 <head>
 <meta charset="utf-8">
 <title>Cloudywordy</title>
-<meta name="claude:search" content="Cloudywordy, a Korean-language English word guessing game. Players find a hidden four, five or six letter word in six tries, with blue and orange cloud hints on a bright sky. Practice alone, or play one against one where each player picks the other's word.">
+<meta name="claude:search" content="Cloudywordy, a Korean-language English word guessing game. Players find a hidden four, five or six letter word in six tries, with blue and orange cloud hints on a bright sky. Daily themes, events, time attack, hard mode, streaks and coin skins. Practice alone, or play one against one where each player picks the other's word.">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Jua&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Jua&family=Press+Start+2P&display=swap">
 <style>
-:root{color-scheme:light;--sky:#4fb0ee;--deep:#1c4f9c;--ink:#10305c;--white:#fff;--hit:#1f5fd6;--near:#ff9d2e;--miss:#9fb2c9;--soft:#cfe6f9}
+/* 스킨 색. 자리까지 맞음(hit), 자리만 다름(near), 없음(miss)은 색과 모양이 모두 다르다. */
+:root,[data-skin=cloud]{--bg:linear-gradient(#2f8fe0,#8fd3f7 75%,#d9f1fd);--c1:#fff;--c2:#c4e6fa;--sun:#ffd65c;--on:#fff;--shade:#1c4f9c;--deep:#1c4f9c;--deepink:#fff;--ink:#10305c;--card:#fff;--board:#ffffffd9;--soft:#cfe6f9;--hit:#1f5fd6;--hitink:#fff;--near:#ff9d2e;--nearink:#3a1d00;--miss:#5f7896;--missink:#fff;--tray:#1c4f9c59;--key:#fff;--keyoff:#8fabcb;--keyoffink:#10305c;--round:50%;--hitround:26%;--font:Jua}
+[data-skin=mono]{--bg:#f2f2f2;--c1:#e4e4e4;--c2:#eaeaea;--sun:#ddd;--on:#111;--shade:transparent;--deep:#111;--deepink:#fff;--ink:#111;--card:#fff;--board:#fff;--soft:#ececec;--hit:#111;--hitink:#fff;--near:#fff;--nearink:#111;--miss:#c9c9c9;--missink:#333;--tray:#d8d8d8;--key:#fff;--keyoff:#a9a9a9;--keyoffink:#222;--round:12%;--hitround:12%}
+[data-skin=cozy]{--bg:linear-gradient(#171b2e,#2b2f49);--c1:#3a3f60;--c2:#30355250;--sun:#f3dfb0;--on:#f3ead9;--shade:#0b0e1b;--deep:#8fd6cf;--deepink:#10231f;--ink:#f3ead9;--card:#2c3150;--board:#232844;--soft:#343959;--hit:#1f7986;--hitink:#fff;--near:#ffb26b;--nearink:#3a1b00;--miss:#4a4f6c;--missink:#fff;--tray:#0f132499;--key:#4a5079;--keyoff:#262a42;--keyoffink:#a6abc6}
+[data-skin=paper]{--bg:repeating-linear-gradient(#f7eed8 0 35px,#c9d6e2 35px 36px);--c1:#efe2c2;--c2:#f2e7cb;--sun:#e9c9b8;--on:#2a2622;--shade:transparent;--deep:#23407a;--deepink:#fff;--ink:#2a2622;--card:#fffaf0;--board:#fffaf0;--soft:#ece2cb;--hit:#23407a;--hitink:#fff;--near:#a8324a;--nearink:#fff;--miss:#b9b2a6;--missink:#2a2622;--tray:#d9caa6;--key:#fffaf0;--keyoff:#a89f8f;--keyoffink:#2a2622;--round:16%;--hitround:16%}
+[data-skin=cafe]{--bg:linear-gradient(#d8c3a5,#f0e4d0);--c1:#fbf4e6;--c2:#e8d8bd;--sun:#f0b48a;--on:#3b2a1e;--shade:transparent;--deep:#5b4030;--deepink:#fff;--ink:#3b2a1e;--card:#fffaf0;--board:#fffaf0;--soft:#ecdfc8;--hit:#59652f;--hitink:#fff;--near:#e0855f;--nearink:#2e1206;--miss:#c5b7a2;--missink:#3b2a1e;--tray:#a98c6e80;--key:#fffaf0;--keyoff:#a8967f;--keyoffink:#2a1c12;--hitround:26%}
+[data-skin=arcade]{--bg:repeating-linear-gradient(#1a0b36 0 3px,#210f44 3px 6px);--c1:#34196a;--c2:#29125a;--sun:#ff4fa3;--on:#e9f6ff;--shade:#ff2f92;--deep:#ff4fa3;--deepink:#22001a;--ink:#e9f6ff;--card:#2a1357;--board:#150829;--soft:#3a1f70;--hit:#12b4e6;--hitink:#00242a;--near:#ffe14a;--nearink:#2d2500;--miss:#5b4a86;--missink:#fff;--tray:#0c0419;--key:#4b2b8a;--keyoff:#23123f;--keyoffink:#a493cc;--round:0%;--hitround:0%;--font:"Press Start 2P"}
+[data-skin=spring]{--bg:linear-gradient(#f7b8cf,#fde6ee 80%);--c1:#fff;--c2:#fbd3e0;--sun:#fff2b3;--on:#5b1f3b;--shade:transparent;--deep:#8d2f5e;--deepink:#fff;--ink:#5b1f3b;--card:#fff;--board:#ffffffe0;--soft:#fbe0ea;--hit:#7a3fb0;--hitink:#fff;--near:#ffc24d;--nearink:#3d2500;--miss:#806674;--missink:#fff;--tray:#c76b9166;--key:#fff;--keyoff:#bd9aab;--keyoffink:#3d1628}
+[data-skin=summer]{--bg:linear-gradient(#ffb02e,#ffe27a 70%,#7fdcd6);--c1:#fff6d6;--c2:#ffe9a3;--sun:#ff6b3d;--on:#4a2100;--shade:transparent;--deep:#0b6b73;--deepink:#fff;--ink:#3c2100;--card:#fffdf2;--board:#fffdf2e6;--soft:#ffeebc;--hit:#0b7f86;--hitink:#fff;--near:#ff7043;--nearink:#2e0c00;--miss:#cdc0a0;--missink:#3c2f14;--tray:#c9730066;--key:#fffdf2;--keyoff:#b8a475;--keyoffink:#2f2208}
+[data-skin=autumn]{--bg:linear-gradient(#a33b20,#e58a3c 75%,#f3c47a);--c1:#f3dcb4;--c2:#e9b875;--sun:#ffe2a6;--on:#fff;--shade:#5c1c0c;--deep:#6b2413;--deepink:#fff;--ink:#4a1a0c;--card:#fff6e6;--board:#fff6e6e6;--soft:#f6dfbd;--hit:#7b1e2b;--hitink:#fff;--near:#f2b134;--nearink:#3a2300;--miss:#7c6855;--missink:#fff;--tray:#5c1c0c66;--key:#fff6e6;--keyoff:#ac8f73;--keyoffink:#2c1507}
+[data-skin=winter]{--bg:linear-gradient(#0f2f57,#4f86b8 80%,#cfe4f3);--c1:#fff;--c2:#bcd6ea;--sun:#f4f9ff;--on:#fff;--shade:#0a2140;--deep:#b3202f;--deepink:#fff;--ink:#12294a;--card:#fff;--board:#ffffffe0;--soft:#dbe8f3;--hit:#b3202f;--hitink:#fff;--near:#8fd0f2;--nearink:#07263a;--miss:#8797a8;--missink:#0b1826;--tray:#0a214066;--key:#fff;--keyoff:#8ea3b8;--keyoffink:#0e2238}
+
 *{box-sizing:border-box;min-width:0}
 html,body{height:100%}
-body{margin:0;background:linear-gradient(#2f8fe0,#8fd3f7 75%,#d9f1fd) fixed;color:var(--ink);font:16px/1.5 Jua,"Apple SD Gothic Neo","Malgun Gothic",sans-serif;overflow-x:clip;touch-action:manipulation;-webkit-user-select:none;user-select:none}
+body{margin:0;background:var(--bg) fixed;color:var(--ink);font:16px/1.5 Jua,"Apple SD Gothic Neo","Malgun Gothic",sans-serif;overflow-x:clip;touch-action:manipulation;-webkit-user-select:none;user-select:none}
 .sky{position:fixed;inset:0;width:100%;height:100%;z-index:-1}
-h1,h2,p{margin:0}
+.f1{fill:var(--c1)}.f2{fill:var(--c2)}.sun{fill:var(--sun)}
+h1,h2,h3,p{margin:0;font-weight:400}
 [hidden]{display:none!important}
-button,input,select{font:inherit;color:inherit}
-button{border:0;border-radius:999px;min-height:48px;padding:8px 22px;background:var(--white);cursor:pointer;box-shadow:0 4px 0 #0d3b7a33}
-button:active{transform:translateY(3px);box-shadow:0 1px 0 #0d3b7a33}
-button.main{background:var(--deep);color:#fff}
-button:disabled{opacity:.55;cursor:default}
+button,input{font:inherit;color:inherit}
+button{border:0;border-radius:999px;min-height:48px;padding:8px 20px;background:var(--soft);color:var(--ink);cursor:pointer}
+button:active{transform:translateY(2px)}
+button.main{background:var(--deep);color:var(--deepink)}
+button:disabled{opacity:.6;cursor:default}
 :focus-visible{outline:3px solid var(--near);outline-offset:2px}
-input{border:3px solid var(--deep);border-radius:999px;min-height:48px;padding:6px 18px;background:#fff;width:100%;text-align:center;text-transform:uppercase;font-size:20px;user-select:text;-webkit-user-select:text}
-.screen{min-height:100%;max-width:980px;margin:auto;padding:max(16px,env(safe-area-inset-top)) max(16px,env(safe-area-inset-right)) max(16px,env(safe-area-inset-bottom)) max(16px,env(safe-area-inset-left));display:flex;flex-direction:column;gap:18px;justify-content:center;align-items:center}
-#home h1{font-size:clamp(44px,10vw,84px);line-height:1;color:#fff;text-shadow:0 5px 0 #1c4f9c}
-.lead{color:#fff;font-size:19px;text-align:center;text-shadow:0 1px 3px #1c4f9c}
-.card{background:#fff;border-radius:36px;padding:22px;width:min(100%,520px);display:grid;gap:14px;box-shadow:0 8px 0 #1c4f9c33}
+input{border:3px solid var(--deep);border-radius:999px;min-height:48px;padding:6px 16px;background:var(--card);width:100%;text-align:center;text-transform:uppercase;font-size:20px;user-select:text;-webkit-user-select:text}
+input::placeholder{color:var(--ink);opacity:.7}
+.screen{min-height:100%;max-width:980px;margin:auto;padding:max(16px,env(safe-area-inset-top)) max(16px,env(safe-area-inset-right)) max(16px,env(safe-area-inset-bottom)) max(16px,env(safe-area-inset-left));display:flex;flex-direction:column;gap:16px;align-items:center}
+#wait{justify-content:center}
+.top{width:100%;display:flex;flex-wrap:wrap;gap:10px 16px;align-items:center;justify-content:space-between;color:var(--on)}
+.top h1{font-size:clamp(38px,8vw,64px);line-height:1.1;text-shadow:0 4px 0 var(--shade)}
+.chips{display:flex;gap:8px;flex-wrap:wrap}
+.chips button{background:var(--card);min-height:44px}
+.card{background:var(--card);border-radius:32px;padding:20px;width:100%;display:grid;gap:12px;align-content:start}
+.card h2{font-size:23px;line-height:1.2}
+#wait .card,#end .card{max-width:520px}
+.grid{width:100%;display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,340px),1fr));gap:16px}
 .seg{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
-.seg button{background:var(--soft);box-shadow:none;padding:8px 4px}
-.seg button[aria-pressed=true]{background:var(--deep);color:#fff}
+.seg button{padding:8px 4px}
+.seg button[aria-pressed=true]{background:var(--deep);color:var(--deepink)}
+.set{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr));gap:12px;align-items:center}
+.switch{display:flex;align-items:center;gap:12px;text-align:left;background:none;padding:0;border-radius:16px}
+.switch i{flex:none;width:56px;height:32px;border-radius:99px;background:var(--miss);position:relative}
+.switch i::after{content:"";position:absolute;left:4px;top:4px;width:24px;height:24px;border-radius:50%;background:var(--card)}
+.switch[aria-checked=true] i{background:var(--deep)}.switch[aria-checked=true] i::after{left:28px}
+.switch span{font-size:15px;line-height:1.35}
 .join{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px}
-.or{text-align:center;color:#46648c}
-.how{display:grid;gap:8px;font-size:16px}
+.pair{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+#today{font-size:30px;line-height:1.15}
+.week{display:grid;grid-template-columns:repeat(auto-fit,minmax(118px,1fr));gap:2px 12px;font-size:15px}
+.week .now{color:var(--hitink);background:var(--hit);border-radius:99px;padding:0 10px;margin-left:-10px}
+.pack{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:10px;align-items:center;text-align:left;border-radius:22px}
+textarea{font:inherit;color:inherit;border:3px solid var(--deep);border-radius:20px;padding:10px 14px;background:var(--card);width:100%;resize:vertical;user-select:text;-webkit-user-select:text}
+#askName{text-transform:none;font-size:16px}
+.how{display:grid;gap:8px}
 .how div{display:grid;grid-template-columns:44px minmax(0,1fr);gap:12px;align-items:center}
 .how .tile{width:44px}
-details{color:var(--ink);background:#ffffffcc;border-radius:22px;padding:8px 18px;width:min(100%,520px);font-size:14px}
-summary{cursor:pointer;min-height:32px;display:flex;align-items:center}
+details{background:var(--card);border-radius:22px;padding:8px 18px;width:100%;font-size:15px}
+summary{cursor:pointer;min-height:36px;display:flex;align-items:center}
 pre{white-space:pre-wrap;overflow-wrap:anywhere;max-height:240px;overflow:auto;font-size:13px;user-select:text;-webkit-user-select:text}
 #code{font-size:clamp(40px,12vw,64px);letter-spacing:.12em;text-align:center;line-height:1.1;user-select:text;-webkit-user-select:text}
-.row{display:flex;gap:10px;flex-wrap:wrap;justify-content:center}
-#game{justify-content:space-between;gap:10px}
-.bar{width:100%;display:grid;grid-template-columns:1fr auto 1fr;align-items:center;gap:8px;color:#fff}
-.bar button{color:var(--ink);justify-self:start;min-height:44px;padding:6px 16px}
-#time{font-size:34px;line-height:1;text-shadow:0 2px 0 #1c4f9c;font-variant-numeric:tabular-nums}
-#time.low{color:#fff;background:#c8361d;border-radius:99px;padding:4px 14px;text-shadow:none}
+#game{justify-content:space-between;gap:8px;height:100%}
+.bar{width:100%;display:grid;grid-template-columns:1fr auto 1fr;align-items:center;gap:8px;color:var(--on)}
+.bar button{justify-self:start;min-height:44px;padding:6px 16px;background:var(--card)}
+#time{font-size:34px;line-height:1;text-shadow:0 2px 0 var(--shade);font-variant-numeric:tabular-nums}
+#time.low{color:#fff;background:#b82a14;border-radius:99px;padding:4px 14px;text-shadow:none}
 #score{justify-self:end;text-align:right}
-#say{color:#fff;font-size:19px;text-align:center;min-height:29px;text-shadow:0 1px 3px #1c4f9c}
+#topic{color:var(--on);font-size:22px;line-height:1.2;text-align:center}
+#say{color:var(--on);font-size:18px;text-align:center;min-height:27px}
 .boards{flex:1;width:100%;display:flex;justify-content:center;align-items:center;gap:clamp(12px,4vw,56px)}
-.side{display:grid;gap:8px;justify-items:center;color:#fff}
-.board{display:grid;gap:6px;background:#ffffffd9;padding:12px;border-radius:32px;--t:min(calc((100vw - 90px - var(--n)*10px)/var(--n)*.74),calc((100dvh - 400px)/6),84px)}
-.solo .board,.pick .board{--t:min(calc((100vw - 76px)/var(--n)),calc((100dvh - 390px)/6),84px)}
-#theirs{--t:min(calc((100vw - 90px - var(--n)*10px)/var(--n)*.26),calc((100dvh - 400px)/9),42px);gap:4px;padding:9px;border-radius:22px}
+.side{display:grid;gap:8px;justify-items:center;color:var(--on)}
+.board{display:grid;gap:6px;background:var(--board);padding:12px;border-radius:32px;--t:min(calc((100vw - 90px - var(--n)*10px)/var(--n)*.74),calc((100dvh - 420px)/6),84px)}
+.solo .board,.pick .board{--t:min(calc((100vw - 76px)/var(--n)),calc((100dvh - 420px)/6),84px)}
+#theirs{--t:min(calc((100vw - 90px - var(--n)*10px)/var(--n)*.26),calc((100dvh - 420px)/9),42px);gap:4px;padding:9px;border-radius:22px}
 .line{display:grid;grid-template-columns:repeat(var(--n),max(var(--t),8px));gap:inherit}
 .line.off{opacity:.3}
-.tile{aspect-ratio:1;border-radius:50%;display:grid;place-items:center;font-size:calc(max(var(--t,44px),12px)*.56);line-height:1;text-transform:uppercase;background:var(--soft);color:var(--ink)}
-.tile.on{box-shadow:inset 0 0 0 3px var(--deep);background:#fff}
-.m0{background:var(--miss);color:#fff}
-.m1{background:var(--near);color:#3a1d00;border-radius:50% 50% 50% 14%}
-.m2{background:var(--hit);color:#fff;border-radius:26%}
+.tile{aspect-ratio:1;border-radius:var(--round);display:grid;place-items:center;font-family:var(--font),Jua,sans-serif;font-size:calc(max(var(--t,44px),12px)*.54);line-height:1;text-transform:uppercase;background:var(--soft);color:var(--ink)}
+.tile.on{box-shadow:inset 0 0 0 3px var(--deep);background:var(--card)}
+.tile.m0{background:var(--miss);color:var(--missink)}
+.tile.m1{background:var(--near);color:var(--nearink);border-bottom-left-radius:14%}
+.tile.m2{background:var(--hit);color:var(--hitink);border-radius:var(--hitround)}
+[data-skin=mono] .m1{background:repeating-linear-gradient(45deg,#fff 0 6px,#d2d2d2 6px 9px);box-shadow:inset 0 0 0 4px #111}
+[data-skin=mono] .tile.m0{text-decoration:line-through}
+[data-skin=arcade] .tile{font-size:calc(max(var(--t,44px),12px)*.42)}
 .fresh .tile{animation:puff .34s backwards;animation-delay:calc(var(--i)*110ms)}
 @keyframes puff{from{transform:scale(.2);opacity:0}60%{transform:scale(1.12)}}
 .shake{animation:shake .3s}
 @keyframes shake{25%{transform:translateX(-7px)}75%{transform:translateX(7px)}}
 @media(prefers-reduced-motion:reduce){*{animation:none!important}}
-.keys{width:min(100%,660px);display:grid;gap:7px;background:#1c4f9c59;padding:9px 8px 11px;border-radius:26px}
+.keys{width:min(100%,660px);display:grid;gap:7px;background:var(--tray);padding:9px 8px 11px;border-radius:26px}
 .keys div{display:flex;gap:5px;justify-content:center}
-.key{flex:1 1 0;max-width:58px;padding:0;min-height:clamp(44px,6.6dvh,56px);border-radius:16px;font-size:20px;text-transform:uppercase;box-shadow:0 3px 0 #0d3b7a33}
-.key.wide{flex:1.7 1 0;max-width:96px;font-size:16px;background:var(--deep);color:#fff}
-.key.m0{background:#6f8db1;color:#d6e4f3}.key.m1{background:var(--near);color:#3a1d00;border-radius:16px}.key.m2{background:var(--hit);color:#fff;border-radius:16px}
-#end{position:fixed;inset:0;background:#10305c99;display:grid;place-items:center;padding:16px;overflow:auto;z-index:2}
+.key{flex:1 1 0;max-width:58px;padding:0;min-height:clamp(44px,6.6dvh,56px);border-radius:16px;font-size:20px;text-transform:uppercase;background:var(--key);color:var(--ink)}
+.key.wide{flex:1.7 1 0;max-width:96px;font-size:16px;background:var(--deep);color:var(--deepink)}
+.key.m0{background:var(--keyoff);color:var(--keyoffink)}.key.m1{background:var(--near);color:var(--nearink)}.key.m2{background:var(--hit);color:var(--hitink)}
+.key:disabled{opacity:1}
+#end{position:fixed;inset:0;background:#0b1a30a6;display:grid;place-items:center;padding:16px;overflow:auto;z-index:2}
 #end .card{text-align:center}
 #end h2{font-size:42px;line-height:1.1}
-#end b{font-weight:400;color:var(--hit);text-transform:uppercase;font-size:24px;letter-spacing:.06em}
+#end b{font-weight:400;color:var(--ink);text-transform:uppercase;font-size:24px;letter-spacing:.06em}
+#earn{background:var(--soft);border-radius:18px;padding:10px}
+#skins{width:100%;display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,210px),1fr));gap:14px}
+.skin{background:var(--bg);color:var(--on);border-radius:26px;padding:16px;display:grid;gap:10px;justify-items:center;align-content:space-between}
+.skin .demo{display:flex;gap:6px;background:var(--board);padding:9px;border-radius:18px;--t:44px}
+.skin .tile{width:44px}
+.skin h3{font-size:19px;background:var(--card);color:var(--ink);border-radius:99px;padding:2px 14px}
+.skin button{width:100%;background:var(--deep);color:var(--deepink)}
+.skin button:disabled{opacity:1;background:var(--card);color:var(--ink)}
+.note{color:var(--on);width:100%}
 .solo-only .duel{display:none}
-@media(max-height:620px) and (orientation:landscape){.boards{gap:20px}.board{--t:min(calc((100dvh - 290px)/6),40px)!important;padding:6px;gap:3px}.key{min-height:36px}#game{gap:5px}.keys{gap:4px}#say{font-size:16px;min-height:22px}}
+@media(max-height:620px) and (orientation:landscape){.boards{gap:20px}.board{--t:min(calc((100dvh - 300px)/6),40px)!important;padding:6px;gap:3px}.key{min-height:36px}#game{gap:4px}.keys{gap:4px}#say,#topic{font-size:15px;min-height:20px}.bar button{min-height:36px}#time{font-size:24px}}
 </style>
 </head>
-<body>
+<body data-skin="cloud">
 <svg class="sky" viewBox="0 0 1200 800" preserveAspectRatio="xMidYMax slice" aria-hidden="true">
-<circle cx="1010" cy="130" r="74" fill="#ffd65c"/>
-<g fill="#fff" opacity=".45"><path d="M60 250a46 46 0 0 1 52-44 66 66 0 0 1 122-12 50 50 0 0 1 72 56z"/><path d="M830 330a40 40 0 0 1 46-38 58 58 0 0 1 108-10 44 44 0 0 1 62 48z"/></g>
-<path fill="#ffffff" opacity=".7" d="M900 190a38 38 0 0 1 42-36 56 56 0 0 1 104-12 46 46 0 0 1 66 48z"/>
-<path fill="#c4e6fa" d="M-20 800V660a90 90 0 0 1 130-60 130 130 0 0 1 230-10 110 110 0 0 1 190 20 140 140 0 0 1 250-20 110 110 0 0 1 190 10 120 120 0 0 1 250 60v140z"/>
-<path fill="#fff" d="M-20 800v-60a80 80 0 0 1 120-50 110 110 0 0 1 190 10 90 90 0 0 1 150 10 130 130 0 0 1 230-10 100 100 0 0 1 170 0 110 110 0 0 1 200 0 90 90 0 0 1 180 60v40z"/>
+<circle cx="1010" cy="130" r="74" class="sun"/>
+<g class="f1" opacity=".45"><path d="M60 250a46 46 0 0 1 52-44 66 66 0 0 1 122-12 50 50 0 0 1 72 56z"/><path d="M830 330a40 40 0 0 1 46-38 58 58 0 0 1 108-10 44 44 0 0 1 62 48z"/></g>
+<path class="f1" opacity=".7" d="M900 190a38 38 0 0 1 42-36 56 56 0 0 1 104-12 46 46 0 0 1 66 48z"/>
+<path class="f2" d="M-20 800V660a90 90 0 0 1 130-60 130 130 0 0 1 230-10 110 110 0 0 1 190 20 140 140 0 0 1 250-20 110 110 0 0 1 190 10 120 120 0 0 1 250 60v140z"/>
+<path class="f1" d="M-20 800v-60a80 80 0 0 1 120-50 110 110 0 0 1 190 10 90 90 0 0 1 150 10 130 130 0 0 1 230-10 100 100 0 0 1 170 0 110 110 0 0 1 200 0 90 90 0 0 1 180 60v40z"/>
 </svg>
 
 <main id="home" class="screen">
-<h1>Cloudywordy</h1>
-<p class="lead">숨은 영어 단어를 6번 안에 찾아요</p>
-<div class="card">
+<div class="top"><h1>Cloudywordy</h1><div class="chips"><button id="streakChip"></button><button id="coinChip"></button></div></div>
+<p id="homeSay" class="card" role="status" hidden></p>
+<div class="grid">
+<section class="card"><h2>오늘의 테마</h2><p id="today"></p><p id="todaySay"></p><button class="main" id="daily"></button><div class="week" id="week"></div></section>
+<section class="card"><h2>놀이 설정</h2>
 <div class="seg" id="modes" role="group" aria-label="글자 수"></div>
-<button class="main duel" id="host">친구와 대결할 방 만들기</button>
-<form class="join duel" id="joinForm"><input id="joinCode" maxlength="6" placeholder="방 코드" aria-label="방 코드" autocomplete="off" autocapitalize="characters" spellcheck="false"><button>들어가기</button></form>
-<button id="solo">혼자 연습하기</button>
-<p id="homeSay" role="status" hidden></p>
+<button class="switch" id="hard" role="switch" aria-checked="false"><i></i><span>하드 모드<br>찾은 글자는 꼭 쓰고, 없는 글자는 못 써요. 테마와 이벤트의 노코인은 1.5배예요.</span></button>
+<div class="pair"><button id="solo">혼자 연습</button><button id="rush">타임 어택</button></div><p id="rushSay"></p>
+</section>
+<section class="card duel"><h2>1대1 대결</h2><p>서로 상대가 맞힐 단어를 정하고, 더 적은 횟수로 맞히면 이겨요.</p>
+<button class="main" id="host">친구와 대결할 방 만들기</button>
+<form class="join" id="joinForm"><input id="joinCode" maxlength="6" placeholder="방 코드" aria-label="방 코드" autocomplete="off" autocapitalize="characters" spellcheck="false"><button>들어가기</button></form></section>
+<section class="card"><h2>이벤트</h2><p>주제가 있는 단어 묶음이에요. 끝까지 풀면 보너스를 받아요.</p><div id="packs" style="display:grid;gap:8px"></div></section>
 </div>
-<div class="card how">
+<details><summary>하는 방법</summary><div class="how">
 <div><span class="tile m2">C</span><span>자리까지 맞은 글자예요</span></div>
 <div><span class="tile m1">L</span><span>단어에 있지만 자리가 달라요</span></div>
 <div><span class="tile m0">X</span><span>단어에 없는 글자예요</span></div>
-<p class="duel">대결에서는 서로 상대가 맞힐 단어를 정해요. 5분 안에 더 적은 횟수로 맞히면 이기고, 횟수가 같으면 먼저 맞힌 사람이 이겨요.</p>
-</div>
+<p>기회는 6번이에요. 테마와 이벤트는 주제를 알려 주는 대신 5번이에요.</p>
+<p class="duel">대결에서는 1분 안에 단어를 정하고 5분 안에 풀어요. 횟수가 같으면 먼저 맞힌 사람이 이겨요. 방을 만든 사람의 글자 수와 하드 모드로 해요.</p>
+<p>타임 어택은 3분 동안 맞힌 단어 수를 세요.</p></div></details>
+<details id="askBox" hidden><summary>문의하기</summary><form id="askForm" class="how">
+<input id="askName" maxlength="20" placeholder="닉네임 (안 적어도 돼요)" aria-label="닉네임" autocomplete="off">
+<textarea id="askText" maxlength="1000" rows="4" placeholder="고칠 점이나 궁금한 점을 적어 주세요. 전화번호 같은 개인 정보는 적지 마세요." aria-label="문의 내용" required></textarea>
+<button class="main" id="askSend">보내기</button><p id="askSay" role="status"></p></form></details>
 <details><summary>단어 목록 출처</summary><p>SCOWL (Kevin Atkinson 외)과 ENABLE (M. Cooper 외)에서 골라 썼어요.</p><pre>The collective work is Copyright 2000-2016 by Kevin Atkinson as well
 as any of the copyrights mentioned below:
 
@@ -355,6 +409,12 @@ and Australian word list.  It is under the following copyright:
 Bad-word filter used only while building the list: badwords-list (MIT). ENABLE word list: public domain, https://raw.githubusercontent.com/dolph/dictionary/master/enable1.txt</pre></details>
 </main>
 
+<main id="shop" class="screen" hidden>
+<div class="top"><h1>스킨</h1><div class="chips"><button id="shopBack">돌아가기</button></div></div>
+<div class="card"><h2 id="wallet"></h2><p>오늘의 테마 20, 이어서 맞히면 하루마다 5씩 더(최대 30), 7일마다 50 추가, 이벤트 한 문제 10<span class="duel">, 대결 승리 10(하루 30까지)</span>, 타임 어택 한 단어 2(하루 20까지).</p><p id="shopSay" role="status">노코인은 이 게임에서만 쓰는 점수예요. 기록과 스킨은 이 기기의 이 브라우저에만 저장돼요.</p></div>
+<div id="skins"></div>
+</main>
+
 <main id="wait" class="screen" hidden>
 <div class="card">
 <p id="waitSay" style="text-align:center" role="status"></p>
@@ -366,14 +426,14 @@ Bad-word filter used only while building the list: badwords-list (MIT). ENABLE w
 
 <main id="game" class="screen" hidden>
 <div class="bar"><button id="leave">나가기</button><span id="time"></span><span id="score"></span></div>
-<p id="say" role="status"></p>
+<div><p id="topic"></p><p id="say" role="status"></p></div>
 <div class="boards"><div class="side"><div class="board" id="mine"></div></div><div class="side" id="otherSide"><div class="board" id="theirs"></div><span>상대</span></div></div>
 <div class="keys" id="keys"></div>
 <button class="main" id="back" hidden>결과 보기</button>
 </main>
 
 <div id="end" role="dialog" aria-modal="true" aria-labelledby="endTitle" hidden><div class="card">
-<h2 id="endTitle"></h2><p id="endWhy"></p><p id="endWords"></p>
+<h2 id="endTitle"></h2><p id="endWhy"></p><p id="endWords"></p><p id="earn"></p>
 <button class="main" id="again">다시 하기</button><button id="look">판 보기</button><button id="quit">처음 화면으로</button>
 </div></div>
 <script type="module">var __create = Object.create;
@@ -1026,9 +1086,12 @@ var WORDS = { "4": { "A": "abetableablyacheachyacidacneacreafarahoyaideairyajara
 
 // src/rules.js
 var TRIES = 6;
+var THEME_TRIES = 5;
 var PICK_TIME = 60;
 var READY_TIME = 5;
 var PLAY_TIME = 300;
+var RUSH_TIME = 180;
+var NO_LIMIT = 1e9;
 var MODES = {
   basic: { name: "기본", len: 5 },
   short: { name: "짧게", len: 4 },
@@ -1069,19 +1132,52 @@ function mark(guess2, secret) {
   return marks;
 }
 var player = () => ({ secret: "", rows: [], solved: false, again: false });
-function newMatch(mode2, now2) {
-  return { mode: mode2, solo: false, phase: "pick", until: now2 + PICK_TIME, players: [player(), player()], winner: -1, reason: "" };
+function newMatch(mode2, now2, hard) {
+  return { mode: mode2, hard, tries: TRIES, time: PLAY_TIME, rush: false, score: 0, last: "", solo: false, phase: "pick", until: now2 + PICK_TIME, players: [player(), player()], winner: -1, reason: "" };
 }
-function newSolo(mode2, now2, rand2) {
-  const m = newMatch(mode2, now2);
+function newSolo(mode2, now2, hard, rand2) {
+  const m = newMatch(mode2, now2, hard);
   m.solo = true;
   m.players[0].secret = randomWord(MODES[mode2].len, rand2);
   return begin(m, now2);
 }
+function newRush(mode2, now2, hard, rand2) {
+  const m = newSolo(mode2, now2, hard, rand2);
+  m.rush = true;
+  m.time = RUSH_TIME;
+  return begin(m, now2);
+}
+function newTheme(word, now2, hard) {
+  let mode2 = "basic";
+  if (word.length === MODES.short.len) mode2 = "short";
+  if (word.length === MODES.long.len) mode2 = "long";
+  const m = newMatch(mode2, now2, hard);
+  m.solo = true;
+  m.tries = THEME_TRIES;
+  m.time = NO_LIMIT;
+  m.players[0].secret = word;
+  return begin(m, now2);
+}
 function begin(m, now2) {
   m.phase = "play";
-  m.until = now2 + PLAY_TIME;
+  m.until = now2 + m.time;
   return m;
+}
+function hardCheck(rows, word) {
+  const count = (text, c) => {
+    let n = 0;
+    for (let i = 0; i < text.length; i++) if (text[i] === c) n += 1;
+    return n;
+  };
+  for (const r of rows) for (let i = 0; i < word.length; i++) if (r.marks[i] === HIT && word[i] !== r.word[i]) return `hit ${i + 1} ${r.word[i]}`;
+  for (const r of rows) for (let i = 0; i < word.length; i++) {
+    const c = r.word[i];
+    let need = 0;
+    for (let k = 0; k < word.length; k++) if (r.word[k] === c && r.marks[k] !== MISS) need += 1;
+    if (count(word, c) < need) return `near ${i + 1} ${c}`;
+    if (r.marks[i] === MISS && count(word, c) > need) return `miss ${i + 1} ${c}`;
+  }
+  return "";
 }
 function pick(m, who, word, now2) {
   const other = m.players[1 - who];
@@ -1091,19 +1187,33 @@ function pick(m, who, word, now2) {
   if (m.players[who].secret !== "") m.until = Math.min(m.until, now2 + READY_TIME);
   return "";
 }
-function guess(m, who, word) {
+function guess(m, who, word, rand2) {
   const p = m.players[who];
-  if (m.phase !== "play" || p.solved || p.rows.length >= TRIES) return "late";
+  if (m.phase !== "play" || p.solved || p.rows.length >= m.tries) return "late";
   if (!canGuess(word, MODES[m.mode].len)) return "word";
   for (const r of p.rows) if (r.word === word) return "same";
+  if (m.hard) {
+    const why = hardCheck(p.rows, word);
+    if (why !== "") return why;
+  }
   p.rows.push({ word, marks: mark(word, p.secret) });
   p.solved = word === p.secret;
+  if (m.rush) {
+    if (p.solved || p.rows.length >= m.tries) {
+      if (p.solved) m.score += 1;
+      m.last = p.secret;
+      p.rows = [];
+      p.solved = false;
+      p.secret = randomWord(MODES[m.mode].len, rand2);
+    }
+    return "";
+  }
   judge(m);
   return "";
 }
 function limit(m, who) {
   const other = m.players[1 - who];
-  return !m.solo && other.solved ? other.rows.length - 1 : TRIES;
+  return !m.solo && other.solved ? other.rows.length - 1 : m.tries;
 }
 function finish(m, winner, reason) {
   m.phase = "end";
@@ -1113,7 +1223,7 @@ function finish(m, winner, reason) {
 function judge(m) {
   if (m.solo) {
     if (m.players[0].solved) finish(m, 0, "solved");
-    else if (m.players[0].rows.length >= TRIES) finish(m, -1, "tries");
+    else if (m.players[0].rows.length >= m.tries) finish(m, -1, "tries");
     return;
   }
   const a = m.players[0], b = m.players[1];
@@ -1122,13 +1232,13 @@ function judge(m) {
     return;
   }
   for (let i = 0; i < 2; i++) {
-    const me = m.players[i], other = m.players[1 - i];
-    if (me.solved && other.rows.length >= me.rows.length - 1) {
-      finish(m, i, other.rows.length >= TRIES ? "only" : "fewer");
+    const me2 = m.players[i], other = m.players[1 - i];
+    if (me2.solved && other.rows.length >= me2.rows.length - 1) {
+      finish(m, i, other.rows.length >= m.tries ? "only" : "fewer");
       return;
     }
   }
-  if (a.rows.length >= TRIES && b.rows.length >= TRIES) finish(m, -1, "tries");
+  if (a.rows.length >= m.tries && b.rows.length >= m.tries) finish(m, -1, "tries");
 }
 function tick(m, now2, rand2) {
   if (now2 < m.until) return false;
@@ -1139,6 +1249,10 @@ function tick(m, now2, rand2) {
   }
   if (m.phase === "play") {
     const a = m.players[0], b = m.players[1];
+    if (m.rush) {
+      finish(m, m.score > 0 ? 0 : -1, "time");
+      return true;
+    }
     finish(m, a.solved ? 0 : b.solved ? 1 : -1, a.solved || b.solved ? "only" : "time");
     return true;
   }
@@ -1150,28 +1264,151 @@ function again(m, who) {
   return m.players[0].again && m.players[1].again;
 }
 function view(m, who, now2) {
-  const me = m.players[who], other = m.players[1 - who], end = m.phase === "end";
+  const me2 = m.players[who], other = m.players[1 - who], end = m.phase === "end";
   const result = m.winner === -1 ? "draw" : m.winner === who ? "win" : "lose";
   return {
     mode: m.mode,
+    hard: m.hard,
+    tries: m.tries,
+    rush: m.rush,
+    score: m.score,
+    last: m.last,
     solo: m.solo,
     phase: m.phase,
     left: Math.max(0, m.until - now2),
     limit: limit(m, who),
     picked: other.secret !== "",
-    otherPicked: me.secret !== "",
-    solved: me.solved,
+    otherPicked: me2.secret !== "",
+    solved: me2.solved,
     otherSolved: other.solved,
-    rows: me.rows.slice(),
+    rows: me2.rows.slice(),
     otherRows: other.rows.map((r) => ({ word: end ? r.word : "", marks: r.marks })),
     result: end ? result : "",
     reason: m.reason,
-    again: me.again,
+    again: me2.again,
     otherAgain: other.again,
-    answer: end ? me.secret : "",
+    answer: end ? me2.secret : "",
     otherAnswer: end ? other.secret : ""
   };
 }
+
+// src/themedata.js
+var THEMES = [{ "name": "옷과 몸", "en": "Clothes & Body", "words": ["chest", "jeans", "ankle", "pocket", "robe", "chin", "beard", "silk", "finger", "hair", "bone", "jacket", "knee", "heart", "apron", "cotton", "denim", "tongue", "wrist", "nose", "zipper", "blouse", "socks", "scarf", "linen", "shoes", "coat", "skin", "sandal", "foot", "cheek", "boots", "glove", "crown", "collar", "face", "sleeve", "skirt", "tooth", "thumb", "mouth", "wool", "brain", "dress", "hand", "belt", "muscle", "button", "vest", "neck", "hood", "elbow", "shirt"] }, { "name": "동물", "en": "Animals", "words": ["shark", "crow", "robin", "otter", "donkey", "turkey", "moose", "bison", "raven", "goose", "wolf", "zebra", "toad", "duck", "squid", "lion", "salmon", "deer", "monkey", "hawk", "mouse", "parrot", "beetle", "swan", "pigeon", "camel", "goat", "falcon", "rabbit", "beaver", "snail", "llama", "koala", "moth", "jaguar", "kitten", "snake", "sheep", "seal", "panda", "trout", "horse", "tiger", "crab", "turtle", "shrimp", "bear", "badger", "eagle", "lizard", "whale", "hyena", "spider", "puppy", "tuna", "frog"] }, { "name": "집과 물건", "en": "Home & Things", "words": ["wall", "mirror", "ruler", "nail", "floor", "kettle", "candle", "couch", "stove", "plate", "table", "camera", "garden", "window", "fridge", "phone", "shelf", "soap", "drawer", "attic", "bucket", "brush", "hammer", "bottle", "lamp", "clock", "pencil", "garage", "carpet", "closet", "bowl", "sofa", "chair", "vase", "spoon", "broom", "wrench", "sink", "ladder", "door", "roof", "basket", "shovel", "laptop", "paper", "folder", "eraser", "knife", "radio", "fork", "towel", "pillow", "oven", "fence"] }, { "name": "음식과 음료", "en": "Food & Drink", "words": ["cream", "peanut", "rice", "tomato", "waffle", "melon", "apple", "soda", "cake", "taco", "walnut", "muffin", "cherry", "yogurt", "carrot", "sauce", "bagel", "corn", "peach", "banana", "coffee", "celery", "bean", "onion", "bread", "bacon", "cheese", "juice", "donut", "salt", "cocoa", "toast", "water", "sugar", "pasta", "potato", "berry", "soup", "garlic", "orange", "pepper", "papaya", "curry", "mango", "cookie", "grape", "milk", "pizza", "butter", "salad", "lemon", "olive", "honey", "steak", "sushi", "candy"] }, { "name": "자연과 날씨", "en": "Nature & Weather", "words": ["beach", "coast", "sunny", "desert", "frost", "storm", "jungle", "lily", "island", "bush", "tulip", "tree", "sunset", "winter", "petal", "valley", "rock", "breeze", "earth", "cloud", "forest", "sand", "canyon", "grass", "foggy", "flower", "rain", "spring", "stone", "stream", "lake", "hill", "cliff", "seed", "moss", "leaf", "star", "comet", "daisy", "moon", "ocean", "rose", "summer", "cactus", "autumn", "wind", "river", "branch", "fern", "cave", "snow", "root", "pond", "planet"] }, { "name": "여행과 장소", "en": "Travel & Places", "words": ["trip", "market", "street", "bridge", "resort", "train", "canoe", "ferry", "motel", "voyage", "bakery", "island", "plane", "taxi", "farm", "palace", "museum", "hike", "cafe", "ticket", "cruise", "truck", "city", "mall", "route", "tower", "bank", "tour", "temple", "guide", "trail", "camp", "subway", "port", "plaza", "desert", "park", "castle", "store", "shop", "travel", "tent", "harbor", "town", "border", "church", "road", "hotel", "tunnel", "school", "hostel", "beach"] }, { "name": "스포츠와 놀이", "en": "Sports & Play", "words": ["rugby", "ball", "cycle", "golf", "throw", "sprint", "dart", "serve", "kick", "karate", "glove", "tennis", "court", "skate", "race", "pool", "field", "dive", "skiing", "swim", "joker", "champ", "relay", "arena", "final", "toss", "medal", "sled", "match", "racket", "catch", "trophy", "coach", "goal", "league", "chess", "puzzle", "block", "hockey", "player", "winner", "score", "game", "jump", "card", "track", "helmet", "team", "climb", "soccer", "squad", "surf", "boxing", "judo", "dice"] }];
+var WEEKLY = [{ "name": "음악 주간", "en": "Music", "words": ["piano", "guitar", "violin", "drum", "flute", "melody", "rhythm", "chorus", "singer", "tempo"] }, { "name": "우주 탐험", "en": "Space", "words": ["rocket", "orbit", "comet", "planet", "galaxy", "cosmos", "lunar", "meteor", "alien", "solar"] }, { "name": "게임 주간", "en": "Games", "words": ["level", "boss", "quest", "arcade", "player", "bonus", "sword", "shield", "magic", "pixel"] }, { "name": "바다 여행", "en": "Sea", "words": ["ocean", "anchor", "sailor", "coral", "wave", "pearl", "pirate", "ship", "reef", "whale"] }, { "name": "영화 주간", "en": "Movies", "words": ["movie", "actor", "scene", "script", "screen", "drama", "comedy", "camera", "hero", "studio"] }, { "name": "직업 체험", "en": "Jobs", "words": ["doctor", "nurse", "pilot", "chef", "farmer", "artist", "baker", "lawyer", "police", "driver"] }, { "name": "색깔 주간", "en": "Colors", "words": ["purple", "orange", "yellow", "green", "brown", "white", "black", "pink", "silver", "violet"] }, { "name": "탐정 주간", "en": "Mystery", "words": ["clue", "secret", "detect", "thief", "puzzle", "shadow", "riddle", "crime", "alibi", "motive"] }];
+var MONTHLY = [{ "name": "새해 이벤트", "en": "New Year", "words": ["year", "start", "fresh", "goal", "wish", "plan", "party", "snow", "family", "future"] }, { "name": "초콜릿과 마음", "en": "Love & Chocolate", "words": ["heart", "love", "candy", "cocoa", "sweet", "rose", "letter", "friend", "gift", "flower"] }, { "name": "새 학기 이벤트", "en": "Back to School", "words": ["school", "class", "study", "pencil", "lesson", "book", "desk", "friend", "campus", "locker"] }, { "name": "봄꽃 이벤트", "en": "Spring", "words": ["spring", "bloom", "petal", "garden", "breeze", "picnic", "tulip", "sunny", "flower", "seed"] }, { "name": "가족의 달", "en": "Family", "words": ["mother", "father", "sister", "family", "parent", "uncle", "aunt", "cousin", "baby", "home"] }, { "name": "스포츠 대회", "en": "Sports Cup", "words": ["soccer", "goal", "medal", "trophy", "team", "final", "winner", "coach", "match", "cheer"] }, { "name": "여름 휴가", "en": "Vacation", "words": ["summer", "travel", "beach", "hotel", "camp", "plane", "swim", "tent", "resort", "island"] }, { "name": "한여름 바다", "en": "Midsummer", "words": ["wave", "sand", "shell", "surf", "sunset", "ocean", "melon", "coast", "boat", "splash"] }, { "name": "한가위 이벤트", "en": "Harvest", "words": ["moon", "full", "field", "family", "rice", "fruit", "autumn", "feast", "grain", "basket"] }, { "name": "할로윈", "en": "Halloween", "words": ["ghost", "witch", "candy", "mask", "spooky", "zombie", "night", "spider", "scary", "castle"] }, { "name": "시험 응원", "en": "Exam", "words": ["exam", "study", "test", "grade", "answer", "pencil", "focus", "score", "pass", "effort"] }, { "name": "겨울 축제", "en": "Holiday", "words": ["winter", "jolly", "sleigh", "carol", "candle", "bell", "gift", "snow", "star", "cookie"] }];
+var SKINS = [{ "season": [], "id": "cloud", "name": "맑은 구름", "price": 0 }, { "season": [], "id": "mono", "name": "미니멀 모노크롬", "price": 0 }, { "season": [], "id": "cozy", "name": "다크 코지", "price": 100 }, { "season": [], "id": "paper", "name": "페이퍼 & 잉크", "price": 100 }, { "season": [], "id": "cafe", "name": "코지 카페", "price": 150 }, { "season": [], "id": "arcade", "name": "레트로 아케이드", "price": 200 }, { "season": [3, 4, 5], "id": "spring", "name": "봄 파스텔", "price": 200 }, { "season": [6, 7, 8], "id": "summer", "name": "여름 시트러스", "price": 200 }, { "season": [9, 10, 11], "id": "autumn", "name": "가을 단풍", "price": 200 }, { "season": [12, 1, 2], "id": "winter", "name": "겨울 눈밭", "price": 200 }];
+
+// src/daily.js
+var weekday = (day2) => (day2 + 4) % 7;
+var week = (day2) => Math.floor((day2 + 3) / 7);
+function daily(day2) {
+  const t = THEMES[weekday(day2)];
+  return { name: t.name, en: t.en, word: t.words[week(day2) % t.words.length] };
+}
+function weekly(day2) {
+  const n = week(day2), g = WEEKLY[n % WEEKLY.length], from = Math.floor(n / WEEKLY.length) % 2 === 0 ? 0 : 5;
+  return { id: "w" + n, name: g.name, en: g.en, words: g.words.slice(from, from + 5), bonus: 30 };
+}
+function monthly(year, month2) {
+  const g = MONTHLY[month2 - 1];
+  return { id: "m" + (year * 12 + month2), name: g.name, en: g.en, words: g.words.slice(0, 10), bonus: 60 };
+}
+
+// src/progress.js
+var COIN = { daily: 20, streak: 5, streakMax: 30, week: 50, event: 10, rush: 2, rushCap: 20, duel: 10, duelCap: 30 };
+var newProgress = () => ({
+  coins: 0,
+  streak: 0,
+  best: 0,
+  lastDay: -9,
+  // lastDay는 마지막으로 오늘의 테마를 맞힌 날
+  doneDay: -9,
+  doneWon: false,
+  // 오늘의 테마를 끝낸 날
+  events: {},
+  capDay: -9,
+  rushToday: 0,
+  duelToday: 0,
+  rushBest: 0,
+  skins: { cloud: true, mono: true },
+  skin: "cloud"
+});
+var extra = (n, hard) => hard ? Math.floor(n * 3 / 2) : n;
+var streakNow = (p, day2) => p.lastDay >= day2 - 1 ? p.streak : 0;
+function finishDaily(p, day2, won, hard) {
+  if (p.doneDay >= day2) return 0;
+  p.doneDay = day2;
+  p.doneWon = won;
+  if (!won) {
+    p.streak = 0;
+    return 0;
+  }
+  p.streak = streakNow(p, day2) + 1;
+  p.lastDay = day2;
+  p.best = Math.max(p.best, p.streak);
+  let got = extra(COIN.daily, hard) + Math.min((p.streak - 1) * COIN.streak, COIN.streakMax);
+  if (p.streak % 7 === 0) got += COIN.week;
+  p.coins += got;
+  return got;
+}
+var eventAt = (p, id) => p.events[id] || 0;
+function finishEvent(p, id, size, bonus, won, hard) {
+  const n = eventAt(p, id);
+  if (n >= size) return 0;
+  p.events[id] = n + 1;
+  let got = won ? extra(COIN.event, hard) : 0;
+  if (n + 1 === size) got += bonus;
+  p.coins += got;
+  return got;
+}
+function newDay(p, day2) {
+  if (p.capDay !== day2) {
+    p.capDay = day2;
+    p.rushToday = 0;
+    p.duelToday = 0;
+  }
+}
+function finishRush(p, day2, score) {
+  newDay(p, day2);
+  p.rushBest = Math.max(p.rushBest, score);
+  const got = Math.min(score * COIN.rush, COIN.rushCap - p.rushToday);
+  p.rushToday += got;
+  p.coins += got;
+  return got;
+}
+function winDuel(p, day2) {
+  newDay(p, day2);
+  const got = Math.min(COIN.duel, COIN.duelCap - p.duelToday);
+  p.duelToday += got;
+  p.coins += got;
+  return got;
+}
+function onSale(id, month2) {
+  for (const s of SKINS) if (s.id === id) {
+    if (s.season.length === 0) return true;
+    for (const m of s.season) if (m === month2) return true;
+  }
+  return false;
+}
+function buy(p, id, month2) {
+  let skin = null;
+  for (const s of SKINS) if (s.id === id) skin = s;
+  if (!skin) return "none";
+  if (p.skins[id]) return "own";
+  if (!onSale(id, month2)) return "season";
+  if (p.coins < skin.price) return "coins";
+  p.coins -= skin.price;
+  p.skins[id] = true;
+  return "";
+}
+function wear(p, id) {
+  if (!p.skins[id]) return "none";
+  p.skin = id;
+  return "";
+}
+
+// src/config.js
+var ASK = { url: "", text: "", name: "" };
 
 // node_modules/peerjs-js-binarypack/dist/binarypack.mjs
 var $e8379818650e2442$export$93654d4f2d6cd524 = class {
@@ -3689,10 +3926,10 @@ var $fcbcc7538a6776d5$export$f1c5f4c9cb95390b = class {
       const size = blob.byteLength;
       const total = Math.ceil(size / this.chunkedMTU);
       let index = 0;
-      let start = 0;
-      while (start < size) {
-        const end = Math.min(size, start + this.chunkedMTU);
-        const b = blob.slice(start, end);
+      let start2 = 0;
+      while (start2 < size) {
+        const end = Math.min(size, start2 + this.chunkedMTU);
+        const b = blob.slice(start2, end);
         const chunk = {
           __peerData: this._dataCount,
           n: index,
@@ -3700,7 +3937,7 @@ var $fcbcc7538a6776d5$export$f1c5f4c9cb95390b = class {
           total
         };
         chunks.push(chunk);
-        start = end;
+        start2 = end;
         index++;
       }
       this._dataCount++;
@@ -5240,7 +5477,7 @@ var $416260bce337df90$export$ecd1fc136c422448 = class _$416260bce337df90$export$
 };
 
 // src/net.js
-var PREFIX = "cloudywordy-v1-";
+var PREFIX = "cloudywordy-v2-";
 var LETTERS = "ABCDEFGHJKMNPQRSTUVWXYZ23456789";
 var CODE = 6;
 var newCode = () => Array.from(crypto.getRandomValues(new Uint32Array(CODE)), (n) => LETTERS[n % LETTERS.length]).join("");
@@ -5306,7 +5543,7 @@ function createNet(on2, options = {}) {
       if (conn === c) conn = null;
     } else fail(BLOCKED);
   }
-  function start(id, ready, retry) {
+  function start2(id, ready, retry) {
     const p = peer = new $416260bce337df90$export$ecd1fc136c422448(id, { debug: 0, ...options });
     p.on("open", () => {
       if (peer === p) ready(p);
@@ -5328,7 +5565,7 @@ function createNet(on2, options = {}) {
     hosting = true;
     const code = newCode();
     timer = setTimeout(() => fail(NETWORK), 15e3);
-    start(PREFIX + code, (p) => {
+    start2(PREFIX + code, (p) => {
       clearTimeout(timer);
       on2.code(code);
       p.on("connection", (c) => {
@@ -5358,7 +5595,7 @@ function createNet(on2, options = {}) {
     close();
     hosting = false;
     timer = setTimeout(() => fail(BLOCKED), 2e4);
-    start(void 0, (p) => wire(p.connect(PREFIX + code, { serialization: "json", reliable: true })));
+    start2(void 0, (p) => wire(p.connect(PREFIX + code, { serialization: "json", reliable: true })));
   }
   return { host, join: join2, close, send(d) {
     if (live && conn?.open) conn.send(d);
@@ -5372,8 +5609,30 @@ var $ = (id) => document.getElementById(id);
 var now = () => Date.now() / 1e3;
 var rand = (n) => crypto.getRandomValues(new Uint32Array(1))[0] % n;
 var params = new URLSearchParams(location.search);
+var day = () => {
+  const d = /* @__PURE__ */ new Date();
+  return Math.round(Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()) / 864e5);
+};
+var month = () => (/* @__PURE__ */ new Date()).getMonth() + 1;
 var local = /^(localhost|127\.)/.test(location.hostname) && params.get("broker");
-var mode = "basic";
+var KEY = "cloudywordy";
+var save = { progress: newProgress(), plays: {}, mode: "basic", hard: false };
+try {
+  const old = JSON.parse(localStorage.getItem(KEY));
+  if (old) save = { ...save, ...old, progress: { ...save.progress, ...old.progress } };
+} catch {
+}
+if (!MODES[save.mode]) save.mode = "basic";
+var me = save.progress;
+var store = () => {
+  try {
+    localStorage.setItem(KEY, JSON.stringify(save));
+  } catch {
+  }
+};
+var mode = save.mode;
+var play = null;
+var earned = 0;
 var role = "";
 var match = null;
 var seen = null;
@@ -5414,17 +5673,34 @@ var net = createNet({
   }
 }, local ? { host: "127.0.0.1", port: +local, path: "/", secure: false, config: { iceServers: [] } } : {});
 function begin2() {
-  match = role === "solo" ? newSolo(mode, now(), rand) : newMatch(mode, now());
   counted = false;
+  earned = 0;
+  if (role === "host") match = newMatch(mode, now(), save.hard);
+  else if (play.kind === "rush") match = newRush(mode, now(), save.hard, rand);
+  else if (play.kind === "solo") match = newSolo(mode, now(), save.hard, rand);
+  else {
+    const old = save.plays[play.key] ??= { words: [], hard: save.hard, day: day() };
+    match = newTheme(play.word, now(), old.hard);
+    for (const w of old.words) guess(match, 0, w, rand);
+    store();
+  }
   share();
 }
 function act(who, what, word) {
   const w = String(word ?? "").toLowerCase().slice(0, 12);
   let why = "";
   if (what === "pick") why = pick(match, who, w, now());
-  else if (what === "guess") why = guess(match, who, w);
-  else if (what === "again") {
-    if (again(match, who) || role === "solo" && match.phase === "end") return begin2();
+  else if (what === "guess") {
+    why = guess(match, who, w, rand);
+    if (!why && play?.key) {
+      save.plays[play.key].words.push(w);
+      store();
+    }
+  } else if (what === "again") {
+    if (again(match, who) || role === "solo" && match.phase === "end") {
+      if (play?.kind === "event") play = nextEvent(play.pack);
+      return begin2();
+    }
   } else return;
   if (why) {
     if (who === 0) complain(why);
@@ -5455,43 +5731,63 @@ var WHY = {
   word: () => seen.phase === "pick" ? "문제로 낼 수 없는 단어예요. 다른 단어로 해 주세요." : "사전에 없는 단어예요.",
   same: () => "이미 써 본 단어예요.",
   short: () => `${len()}글자를 다 채워 주세요.`,
-  late: () => ""
+  late: () => "",
+  hit: (at, c) => `하드 모드: ${at}번째 칸에는 ${c}를 써야 해요.`,
+  near: (at, c) => `하드 모드: ${c}를 꼭 넣어야 해요.`,
+  miss: (at, c) => `하드 모드: ${c}는 더 쓸 수 없어요.`
 };
 var len = () => MODES[seen.mode].len;
 var screen = (id) => {
-  for (const s of ["home", "wait", "game"]) $(s).hidden = s !== id;
+  for (const s of ["home", "wait", "game", "shop"]) $(s).hidden = s !== id;
 };
 function home(why = "") {
   net.close();
   role = "";
-  match = seen = null;
+  match = seen = play = null;
   typed = shown = "";
   wins = [0, 0];
   $("end").hidden = true;
+  menu();
   screen("home");
   $("homeSay").hidden = !why;
   $("homeSay").textContent = why;
 }
 function complain(why) {
-  notice = WHY[why]?.() || "";
+  const [kind, at, c] = String(why).split(" ");
+  notice = WHY[kind]?.(at, (c || "").toUpperCase()) || "";
   if (!notice) return;
   const line2 = $("mine").querySelector(".typing");
   line2?.classList.remove("shake");
   void line2?.offsetWidth;
   line2?.classList.add("shake");
+  tell(notice);
+  draw();
+}
+function tell(text) {
+  notice = text;
   clearTimeout(noticeTimer);
   noticeTimer = setTimeout(() => {
     notice = "";
     draw();
   }, 2500);
-  draw();
+}
+function reward(v) {
+  const won = v.result === "win", kind = play?.kind;
+  if (!v.solo) earned = won ? winDuel(me, day()) : 0;
+  else if (kind === "rush") earned = finishRush(me, day(), v.score);
+  else if (kind === "daily") earned = finishDaily(me, play.day, won, v.hard);
+  else if (kind === "event") earned = finishEvent(me, play.pack.id, play.pack.words.length, play.pack.bonus, won, v.hard);
+  if (play?.key) delete save.plays[play.key];
+  store();
 }
 function show(v) {
-  const fresh = !seen || seen.phase !== v.phase || v.rows.length !== seen.rows.length || v.picked && !seen.picked;
+  const fresh = !seen || seen.last !== v.last || seen.score !== v.score || seen.phase !== v.phase || v.rows.length !== seen.rows.length || v.picked && !seen.picked;
   if (fresh) {
     typed = "";
     notice = "";
   }
+  if (v.rush && v.last && seen && seen.last !== v.last) tell(v.score > seen.score ? `${v.last.toUpperCase()} 맞혔어요!` : `정답은 ${v.last.toUpperCase()}였어요.`);
+  if (v.phase === "end" && seen && seen.phase !== "end") reward(v);
   if (!seen || seen.phase !== v.phase) looking = false;
   seen = v;
   seenAt = now();
@@ -5532,13 +5828,14 @@ function draw() {
   $("otherSide").hidden = v.solo || picking;
   const typing = picking ? !v.picked : v.phase === "play" && !v.solved && v.rows.length < v.limit;
   const lines = picking ? [{ word: typed || shown, typing: true }] : v.rows.map((r) => ({ word: r.word, marks: r.marks }));
-  if (!picking) while (lines.length < TRIES) {
+  if (!picking) while (lines.length < v.tries) {
     const y = lines.length;
     lines.push({ word: y === v.rows.length && typing ? typed : "", typing: y === v.rows.length, off: y >= v.limit });
   }
   board($("mine"), lines, n);
-  board($("theirs"), Array.from({ length: TRIES }, (_, y) => v.otherRows[y] || { word: "" }), n);
-  $("score").textContent = v.solo ? "" : `나 ${wins[0]} : ${wins[1]} 상대`;
+  board($("theirs"), Array.from({ length: v.tries }, (_, y) => v.otherRows[y] || { word: "" }), n);
+  $("topic").textContent = [play?.title || "", v.hard ? "하드 모드" : ""].filter(Boolean).join(" · ");
+  $("score").textContent = v.rush ? `맞힌 단어 ${v.score}개` : v.solo ? "" : `나 ${wins[0]} : ${wins[1]} 상대`;
   $("say").textContent = notice || line(v);
   $("back").hidden = !(v.phase === "end" && looking);
   $("keys").hidden = v.phase === "end";
@@ -5551,14 +5848,14 @@ function line(v) {
   if (v.phase === "end") return "";
   if (v.solved) return `${v.rows.length}번에 맞혔어요! 상대가 ${v.rows.length - 1}번 안에 맞히면 져요.`;
   if (v.otherSolved) return `상대가 ${v.otherRows.length}번에 맞혔어요. ${v.limit}번 안에 맞히면 이겨요!`;
-  if (v.rows.length >= TRIES) return "기회를 다 썼어요. 상대를 기다리고 있어요.";
-  return v.rows.length ? `${TRIES - v.rows.length}번 남았어요.` : `숨은 ${len()}글자 단어를 찾아보세요.`;
+  if (v.rows.length >= v.tries) return "기회를 다 썼어요. 상대를 기다리고 있어요.";
+  return v.rows.length ? `${v.tries - v.rows.length}번 남았어요.` : `숨은 ${len()}글자 단어를 찾아보세요.`;
 }
 function clock() {
   if (!seen) return;
   const s = Math.max(0, Math.ceil(seen.left - (now() - seenAt)));
   const t = $("time");
-  t.style.visibility = seen.phase === "end" ? "hidden" : "";
+  t.style.visibility = seen.phase === "end" || seen.left > 1e6 ? "hidden" : "";
   t.textContent = `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`;
   t.className = s <= 10 ? "low" : "";
 }
@@ -5568,13 +5865,26 @@ function ending(v) {
   if (v.phase !== "end") return;
   $("endTitle").textContent = v.solo ? v.result === "win" ? "맞혔어요!" : "아쉬워요" : { win: "이겼어요!", lose: "졌어요", draw: "무승부" }[v.result];
   const mine = v.rows.length, other = v.otherRows.length;
-  $("endWhy").textContent = v.solo ? v.result === "win" ? `${mine}번 만에 찾았어요.` : v.reason === "time" ? "시간이 다 됐어요." : "기회 6번을 다 썼어요." : v.result === "draw" ? "둘 다 못 맞혔어요." : v.solved && v.otherSolved ? `나는 ${mine}번, 상대는 ${other}번 만에 맞혔어요.` : v.result === "win" ? `${mine}번 만에 먼저 맞혔어요.` : `상대가 ${other}번 만에 먼저 맞혔어요.`;
+  $("endWhy").textContent = v.solo ? v.result === "win" ? `${mine}번 만에 찾았어요.` : v.reason === "time" ? "시간이 다 됐어요." : `기회 ${v.tries}번을 다 썼어요.` : v.result === "draw" ? "둘 다 못 맞혔어요." : v.solved && v.otherSolved ? `나는 ${mine}번, 상대는 ${other}번 만에 맞혔어요.` : v.result === "win" ? `${mine}번 만에 먼저 맞혔어요.` : `상대가 ${other}번 만에 먼저 맞혔어요.`;
+  if (v.rush) {
+    $("endTitle").textContent = `${v.score}개 맞혔어요!`;
+    $("endWhy").textContent = `최고 기록은 ${me.rushBest}개예요.`;
+  }
   const words = $("endWords");
   words.textContent = "";
   words.append(v.solo ? "정답 " : "내가 맞힐 단어 ", el("b", "", v.answer));
   if (!v.solo) words.append(el("br"), "상대가 맞힐 단어 ", el("b", "", v.otherAnswer));
   $("again").textContent = v.again ? "상대를 기다리고 있어요" : v.otherAgain ? "상대가 기다려요. 다시 하기" : "다시 하기";
-  $("again").disabled = v.again;
+  $("again").disabled = v.again && !v.solo;
+  const kind = play?.kind, left = kind === "event" ? play.pack.words.length - eventAt(me, play.pack.id) : 1;
+  $("again").hidden = kind === "daily" || left <= 0;
+  if (kind === "event") $("again").textContent = `다음 문제 (${left}개 남음)`;
+  $("earn").textContent = [
+    earned ? `노코인 ${earned}개를 받았어요. 지금 ${me.coins}개예요.` : "",
+    kind === "daily" ? v.result === "win" ? `${me.streak}일 연속으로 맞혔어요.` : "연속 기록은 내일 다시 시작해요." : "",
+    kind === "event" && left <= 0 ? "이 묶음을 모두 풀었어요!" : ""
+  ].filter(Boolean).join(" ");
+  $("earn").hidden = !$("earn").textContent;
 }
 var KEYS = ["qwertyuiop", "asdfghjkl", "+zxcvbnm-"];
 KEYS.forEach((r) => {
@@ -5635,12 +5945,14 @@ for (const [id, m] of Object.entries(MODES)) {
   b.type = "button";
   b.dataset.id = id;
   b.onclick = () => {
-    mode = id;
+    mode = save.mode = id;
+    store();
     modes();
   };
   $("modes").append(b);
 }
 function modes() {
+  $("hard").setAttribute("aria-checked", save.hard);
   for (const b of $("modes").children) b.setAttribute("aria-pressed", b.dataset.id === mode);
 }
 modes();
@@ -5661,10 +5973,115 @@ function join(text) {
   waiting("방에 들어가고 있어요.");
   net.join(c);
 }
-$("solo").onclick = () => {
+var DAYS = ["일", "월", "화", "수", "목", "금", "토"];
+var is = (name) => name + ((name.charCodeAt(name.length - 1) - 44032) % 28 ? "이에요." : "예요.");
+var packs = () => [weekly(day()), monthly((/* @__PURE__ */ new Date()).getFullYear(), month())];
+function nextEvent(pack) {
+  const i = eventAt(me, pack.id);
+  return { kind: "event", pack, word: pack.words[i], key: `${pack.id}-${i}`, title: `${pack.name} (${pack.en}) ${i + 1}/${pack.words.length}` };
+}
+function start(p) {
+  play = p;
   role = "solo";
+  wins = [0, 0];
   begin2();
+}
+function menu() {
+  const t = day(), theme = daily(t), done = me.doneDay >= t, wd = weekday(t), next = daily(t + 1);
+  for (const [k, v] of Object.entries(save.plays)) if (v.day < t - 40 || k[0] === "d" && k !== "d" + t) delete save.plays[k];
+  $("streakChip").textContent = `연속 ${streakNow(me, t)}일`;
+  $("streakChip").disabled = true;
+  $("coinChip").textContent = `노코인 ${me.coins} · 스킨`;
+  $("today").textContent = `${DAYS[wd]}요일, ${theme.name}`;
+  $("todaySay").textContent = done ? `${me.doneWon ? "오늘 문제를 맞혔어요!" : "오늘은 아쉽게 놓쳤어요."} 내일은 ${is(next.name)}` : `${theme.en}에 어울리는 단어예요. 기회는 ${THEME_TRIES}번이에요.`;
+  $("daily").textContent = done ? "내일 다시 열려요" : save.plays["d" + t]?.words.length ? "이어서 풀기" : `${theme.word.length}글자 문제 풀기`;
+  $("daily").disabled = done;
+  $("week").textContent = "";
+  for (let i = 1; i <= 7; i++) $("week").append(el("span", i % 7 === wd ? "now" : "", `${DAYS[i % 7]} ${THEMES[i % 7].name}`));
+  $("rushSay").textContent = me.rushBest ? `타임 어택 최고 기록: ${me.rushBest}개` : "타임 어택은 3분 동안 많이 맞히기예요.";
+  $("packs").textContent = "";
+  packs().forEach((p, i) => {
+    const n = eventAt(me, p.id), b = el("button", "pack");
+    b.type = "button";
+    b.dataset.pack = i;
+    b.append(el("span", "", `${i ? "이달의" : "이번 주"} ${p.name} (${p.en})`), el("span", "", n >= p.words.length ? "완료" : `${n}/${p.words.length}`));
+    b.disabled = n >= p.words.length;
+    b.onclick = () => start(nextEvent(p));
+    $("packs").append(b);
+  });
+}
+function wearNow() {
+  document.body.dataset.skin = SKINS.some((s) => s.id === me.skin) ? me.skin : "cloud";
+}
+function shop() {
+  $("wallet").textContent = `내 노코인 ${me.coins}개`;
+  $("skins").textContent = "";
+  for (const s of SKINS) {
+    const box = el("div", "skin");
+    box.dataset.skin = s.id;
+    const demo = el("div", "demo");
+    [["m2", "A"], ["m1", "B"], ["m0", "C"]].forEach(([c, x]) => demo.append(el("span", "tile " + c, x)));
+    const own = me.skins[s.id], sale = onSale(s.id, month()), b = el("button", "", me.skin === s.id ? "입는 중" : own ? "입기" : sale ? `노코인 ${s.price}개로 사기` : `${s.season[0]}월에 열려요`);
+    b.type = "button";
+    b.disabled = me.skin === s.id || !own && !sale;
+    b.onclick = () => {
+      const why = own ? "" : buy(me, s.id, month());
+      if (why) {
+        $("shopSay").textContent = `노코인이 ${s.price - me.coins}개 더 있어야 해요.`;
+        return;
+      }
+      wear(me, s.id);
+      store();
+      wearNow();
+      shop();
+      $("shopSay").textContent = `${s.name} 스킨을 입었어요.`;
+    };
+    box.append(demo, el("h3", "", s.name), b);
+    $("skins").append(box);
+  }
+}
+$("coinChip").onclick = () => {
+  shop();
+  screen("shop");
+  scrollTo(0, 0);
 };
+$("shopBack").onclick = () => home();
+$("hard").onclick = () => {
+  save.hard = !save.hard;
+  store();
+  modes();
+};
+$("solo").onclick = () => start({ kind: "solo", title: "혼자 연습" });
+$("rush").onclick = () => start({ kind: "rush", title: "타임 어택" });
+$("daily").onclick = () => {
+  const t = day(), d = daily(t);
+  if (me.doneDay >= t) return menu();
+  start({ kind: "daily", day: t, word: d.word, key: "d" + t, title: `${d.name} (${d.en})` });
+};
+document.addEventListener("visibilitychange", () => {
+  if (!document.hidden && !$("home").hidden) menu();
+});
+$("askBox").hidden = !ASK.url;
+$("askForm").onsubmit = async (e) => {
+  e.preventDefault();
+  const text = $("askText").value.trim();
+  if (!text) return;
+  $("askSend").disabled = true;
+  $("askSay").textContent = "보내고 있어요.";
+  try {
+    await fetch(ASK.url, { method: "POST", mode: "no-cors", body: new URLSearchParams({ [ASK.text]: text, [ASK.name]: $("askName").value.trim() }) });
+    $("askText").value = "";
+    $("askSay").textContent = "보냈어요. 고마워요!";
+    setTimeout(() => {
+      $("askSend").disabled = false;
+    }, 2e4);
+  } catch {
+    $("askSay").textContent = "보내지 못했어요. 인터넷을 확인하고 다시 눌러 주세요.";
+    $("askSend").disabled = false;
+  }
+};
+wearNow();
+menu();
 $("host").onclick = () => {
   role = "host";
   waiting("방을 만들고 있어요.");

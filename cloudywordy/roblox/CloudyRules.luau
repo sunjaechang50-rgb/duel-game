@@ -5,7 +5,8 @@
 local Words = (require :: any)("./CloudyWords") -- 스튜디오에서는 require(script.Parent.CloudyWords)
 
 local R = {}
-R.TRIES, R.PICK_TIME, R.READY_TIME, R.PLAY_TIME = 6, 60, 5, 300
+R.TRIES, R.THEME_TRIES, R.PICK_TIME, R.READY_TIME = 6, 5, 60, 5
+R.PLAY_TIME, R.RUSH_TIME, R.NO_LIMIT = 300, 180, 1e9
 R.MODES = {
 	basic = { name = "기본", len = 5 },
 	short = { name = "짧게", len = 4 },
@@ -15,7 +16,7 @@ R.MISS, R.NEAR, R.HIT = 0, 1, 2
 
 type Row = { word: string, marks: { number } }
 type Player = { secret: string, rows: { Row }, solved: boolean, again: boolean }
-export type Match = { mode: string, solo: boolean, phase: string, until_: number, players: { Player }, winner: number, reason: string }
+export type Match = { mode: string, hard: boolean, tries: number, time: number, rush: boolean, score: number, last: string, solo: boolean, phase: string, until_: number, players: { Player }, winner: number, reason: string }
 type Rand = (number) -> number
 
 local function split(text: string, len: number, into: { [string]: boolean })
@@ -68,17 +69,75 @@ local function player(): Player
 end
 local function begin(m: Match, now: number): Match
 	m.phase = "play"
-	m.until_ = now + R.PLAY_TIME
+	m.until_ = now + m.time
 	return m
 end
-function R.newMatch(mode: string, now: number): Match
-	return { mode = mode, solo = false, phase = "pick", until_ = now + R.PICK_TIME, players = { player(), player() }, winner = 0, reason = "" }
+function R.newMatch(mode: string, now: number, hard: boolean): Match
+	return { mode = mode, hard = hard, tries = R.TRIES, time = R.PLAY_TIME, rush = false, score = 0, last = "", solo = false, phase = "pick", until_ = now + R.PICK_TIME, players = { player(), player() }, winner = 0, reason = "" }
 end
-function R.newSolo(mode: string, now: number, rand: Rand): Match
-	local m = R.newMatch(mode, now)
+function R.newSolo(mode: string, now: number, hard: boolean, rand: Rand): Match
+	local m = R.newMatch(mode, now, hard)
 	m.solo = true
 	m.players[1].secret = R.randomWord(R.MODES[mode].len, rand)
 	return begin(m, now)
+end
+function R.newRush(mode: string, now: number, hard: boolean, rand: Rand): Match
+	local m = R.newSolo(mode, now, hard, rand)
+	m.rush = true
+	m.time = R.RUSH_TIME
+	return begin(m, now)
+end
+function R.newTheme(word: string, now: number, hard: boolean): Match
+	local mode = "basic"
+	if #word == R.MODES.short.len then
+		mode = "short"
+	elseif #word == R.MODES.long.len then
+		mode = "long"
+	end
+	local m = R.newMatch(mode, now, hard)
+	m.solo, m.tries, m.time = true, R.THEME_TRIES, R.NO_LIMIT
+	m.players[1].secret = word
+	return begin(m, now)
+end
+
+-- 하드 모드. 어긴 규칙을 "종류 자리 글자"로 돌려준다(자리는 1부터). 지켰으면 "".
+function R.hardCheck(rows: { Row }, word: string): string
+	local function at(s: string, i: number)
+		return string.sub(s, i, i)
+	end
+	local function count(text: string, c: string)
+		local n = 0
+		for i = 1, #text do
+			if at(text, i) == c then
+				n += 1
+			end
+		end
+		return n
+	end
+	for _, r in rows do
+		for i = 1, #word do
+			if r.marks[i] == R.HIT and at(word, i) ~= at(r.word, i) then
+				return `hit {i} {at(r.word, i)}`
+			end
+		end
+	end
+	for _, r in rows do
+		for i = 1, #word do
+			local c, need = at(r.word, i), 0
+			for k = 1, #word do
+				if at(r.word, k) == c and r.marks[k] ~= R.MISS then
+					need += 1
+				end
+			end
+			if count(word, c) < need then
+				return `near {i} {c}`
+			end
+			if r.marks[i] == R.MISS and count(word, c) > need then
+				return `miss {i} {c}`
+			end
+		end
+	end
+	return ""
 end
 
 local function finish(m: Match, winner: number, reason: string)
@@ -89,7 +148,7 @@ local function judge(m: Match)
 	if m.solo then
 		if a.solved then
 			finish(m, 1, "solved")
-		elseif #a.rows >= R.TRIES then
+		elseif #a.rows >= m.tries then
 			finish(m, 0, "tries")
 		end
 		return
@@ -101,11 +160,11 @@ local function judge(m: Match)
 	for i = 1, 2 do
 		local me, other = m.players[i], m.players[3 - i]
 		if me.solved and #other.rows >= #me.rows - 1 then
-			finish(m, i, if #other.rows >= R.TRIES then "only" else "fewer")
+			finish(m, i, if #other.rows >= m.tries then "only" else "fewer")
 			return
 		end
 	end
-	if #a.rows >= R.TRIES and #b.rows >= R.TRIES then
+	if #a.rows >= m.tries and #b.rows >= m.tries then
 		finish(m, 0, "tries")
 	end
 end
@@ -125,9 +184,9 @@ function R.pick(m: Match, who: number, word: string, now: number): string
 	end
 	return ""
 end
-function R.guess(m: Match, who: number, word: string): string
+function R.guess(m: Match, who: number, word: string, rand: Rand): string
 	local p = m.players[who]
-	if m.phase ~= "play" or p.solved or #p.rows >= R.TRIES then
+	if m.phase ~= "play" or p.solved or #p.rows >= m.tries then
 		return "late"
 	end
 	if not R.canGuess(word, R.MODES[m.mode].len) then
@@ -138,14 +197,31 @@ function R.guess(m: Match, who: number, word: string): string
 			return "same"
 		end
 	end
+	if m.hard then
+		local why = R.hardCheck(p.rows, word)
+		if why ~= "" then
+			return why
+		end
+	end
 	table.insert(p.rows, { word = word, marks = R.mark(word, p.secret) })
 	p.solved = word == p.secret
+	if m.rush then
+		if p.solved or #p.rows >= m.tries then
+			if p.solved then
+				m.score += 1
+			end
+			m.last = p.secret
+			p.rows, p.solved = {}, false
+			p.secret = R.randomWord(R.MODES[m.mode].len, rand)
+		end
+		return ""
+	end
 	judge(m)
 	return ""
 end
 function R.limit(m: Match, who: number): number
 	local other = m.players[3 - who]
-	return if not m.solo and other.solved then #other.rows - 1 else R.TRIES
+	return if not m.solo and other.solved then #other.rows - 1 else m.tries
 end
 function R.tick(m: Match, now: number, rand: Rand): boolean
 	if now < m.until_ then
@@ -161,6 +237,10 @@ function R.tick(m: Match, now: number, rand: Rand): boolean
 		return true
 	end
 	if m.phase == "play" then
+		if m.rush then
+			finish(m, if m.score > 0 then 1 else 0, "time")
+			return true
+		end
 		local a, b = m.players[1], m.players[2]
 		finish(m, if a.solved then 1 elseif b.solved then 2 else 0, if a.solved or b.solved then "only" else "time")
 		return true
@@ -182,7 +262,7 @@ function R.view(m: Match, who: number, now: number)
 		otherRows[i] = { word = if ended then r.word else "", marks = r.marks }
 	end
 	return {
-		mode = m.mode, solo = m.solo, phase = m.phase, left = math.max(0, m.until_ - now), limit = R.limit(m, who),
+		mode = m.mode, hard = m.hard, tries = m.tries, rush = m.rush, score = m.score, last = m.last, solo = m.solo, phase = m.phase, left = math.max(0, m.until_ - now), limit = R.limit(m, who),
 		picked = other.secret ~= "", otherPicked = me.secret ~= "", solved = me.solved, otherSolved = other.solved,
 		rows = table.clone(me.rows), otherRows = otherRows,
 		result = if not ended then "" elseif m.winner == 0 then "draw" elseif m.winner == who then "win" else "lose",

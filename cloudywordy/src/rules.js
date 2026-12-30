@@ -2,7 +2,7 @@
 // roblox/CloudyRules.luau와 함수 이름, 순서, 결과가 똑같다. 한쪽을 고치면 다른 쪽도 고치고 npm test로 확인한다.
 import { WORDS } from './worddata.js';
 
-export const TRIES = 6, PICK_TIME = 60, READY_TIME = 5, PLAY_TIME = 300;           // 시간은 초
+export const TRIES = 6, THEME_TRIES = 5, PICK_TIME = 60, READY_TIME = 5, PLAY_TIME = 300, RUSH_TIME = 180, NO_LIMIT = 1e9;           // 시간은 초
 export const MODES = {
   basic: { name: '기본', len: 5 },
   short: { name: '짧게', len: 4 },
@@ -43,16 +43,47 @@ export function mark(guess, secret) {
 
 // players[i].secret은 i가 맞힐 단어(상대가 정한 단어)
 const player = () => ({ secret: '', rows: [], solved: false, again: false });
-export function newMatch(mode, now) {
-  return { mode, solo: false, phase: 'pick', until: now + PICK_TIME, players: [player(), player()], winner: -1, reason: '' };
+export function newMatch(mode, now, hard) {
+  return { mode, hard, tries: TRIES, time: PLAY_TIME, rush: false, score: 0, last: '', solo: false, phase: 'pick', until: now + PICK_TIME, players: [player(), player()], winner: -1, reason: '' };
 }
-export function newSolo(mode, now, rand) {
-  const m = newMatch(mode, now);
+export function newSolo(mode, now, hard, rand) {
+  const m = newMatch(mode, now, hard);
   m.solo = true;
   m.players[0].secret = randomWord(MODES[mode].len, rand);
   return begin(m, now);
 }
-function begin(m, now) { m.phase = 'play'; m.until = now + PLAY_TIME; return m; }
+// 타임 어택: 정해진 시간 동안 맞힌 단어 수를 센다.
+export function newRush(mode, now, hard, rand) {
+  const m = newSolo(mode, now, hard, rand);
+  m.rush = true; m.time = RUSH_TIME;
+  return begin(m, now);
+}
+// 테마 데이와 이벤트: 주제를 알려 주는 대신 기회가 하나 적고, 시간 제한이 없다.
+export function newTheme(word, now, hard) {
+  let mode = 'basic';
+  if (word.length === MODES.short.len) mode = 'short';
+  if (word.length === MODES.long.len) mode = 'long';
+  const m = newMatch(mode, now, hard);
+  m.solo = true; m.tries = THEME_TRIES; m.time = NO_LIMIT;
+  m.players[0].secret = word;
+  return begin(m, now);
+}
+function begin(m, now) { m.phase = 'play'; m.until = now + m.time; return m; }
+
+// 하드 모드. 어긴 규칙을 '종류 자리 글자'로 돌려준다(자리는 1부터). 지켰으면 ''.
+// hit: 자리까지 맞은 글자는 그 자리에. near: 자리가 다른 글자도 꼭 넣기. miss: 없다고 나온 글자는 못 쓰기.
+export function hardCheck(rows, word) {
+  const count = (text, c) => { let n = 0; for (let i = 0; i < text.length; i++) if (text[i] === c) n += 1; return n; };
+  for (const r of rows) for (let i = 0; i < word.length; i++) if (r.marks[i] === HIT && word[i] !== r.word[i]) return `hit ${i + 1} ${r.word[i]}`;
+  for (const r of rows) for (let i = 0; i < word.length; i++) {
+    const c = r.word[i]; let need = 0;
+    for (let k = 0; k < word.length; k++) if (r.word[k] === c && r.marks[k] !== MISS) need += 1;
+    if (count(word, c) < need) return `near ${i + 1} ${c}`;
+    // 회색이 하나라도 있으면 그 글자의 개수를 정확히 안다
+    if (r.marks[i] === MISS && count(word, c) > need) return `miss ${i + 1} ${c}`;
+  }
+  return '';
+}
 
 // 아래 함수들은 문제가 있으면 이유를, 잘됐으면 ''을 돌려준다.
 export function pick(m, who, word, now) {
@@ -64,27 +95,36 @@ export function pick(m, who, word, now) {
   if (m.players[who].secret !== '') m.until = Math.min(m.until, now + READY_TIME);
   return '';
 }
-export function guess(m, who, word) {
+export function guess(m, who, word, rand) {
   const p = m.players[who];
-  if (m.phase !== 'play' || p.solved || p.rows.length >= TRIES) return 'late';
+  if (m.phase !== 'play' || p.solved || p.rows.length >= m.tries) return 'late';
   if (!canGuess(word, MODES[m.mode].len)) return 'word';
   for (const r of p.rows) if (r.word === word) return 'same';
+  if (m.hard) { const why = hardCheck(p.rows, word); if (why !== '') return why; }
   p.rows.push({ word, marks: mark(word, p.secret) });
   p.solved = word === p.secret;
+  if (m.rush) {
+    if (p.solved || p.rows.length >= m.tries) {
+      if (p.solved) m.score += 1;
+      m.last = p.secret;
+      p.rows = []; p.solved = false; p.secret = randomWord(MODES[m.mode].len, rand);
+    }
+    return '';
+  }
   judge(m);
   return '';
 }
 // 상대가 먼저 맞혔을 때, 이기려면 몇 번째 안에 맞혀야 하는지
 export function limit(m, who) {
   const other = m.players[1 - who];
-  return !m.solo && other.solved ? other.rows.length - 1 : TRIES;
+  return !m.solo && other.solved ? other.rows.length - 1 : m.tries;
 }
 function finish(m, winner, reason) { m.phase = 'end'; m.winner = winner; m.reason = reason; }
 // 더 적은 횟수가 이기고, 횟수가 같으면 먼저 맞힌 쪽이 이긴다.
 function judge(m) {
   if (m.solo) {
     if (m.players[0].solved) finish(m, 0, 'solved');
-    else if (m.players[0].rows.length >= TRIES) finish(m, -1, 'tries');
+    else if (m.players[0].rows.length >= m.tries) finish(m, -1, 'tries');
     return;
   }
   const a = m.players[0], b = m.players[1];
@@ -95,9 +135,9 @@ function judge(m) {
   }
   for (let i = 0; i < 2; i++) {
     const me = m.players[i], other = m.players[1 - i];
-    if (me.solved && other.rows.length >= me.rows.length - 1) { finish(m, i, other.rows.length >= TRIES ? 'only' : 'fewer'); return; }
+    if (me.solved && other.rows.length >= me.rows.length - 1) { finish(m, i, other.rows.length >= m.tries ? 'only' : 'fewer'); return; }
   }
-  if (a.rows.length >= TRIES && b.rows.length >= TRIES) finish(m, -1, 'tries');
+  if (a.rows.length >= m.tries && b.rows.length >= m.tries) finish(m, -1, 'tries');
 }
 export function tick(m, now, rand) {
   if (now < m.until) return false;
@@ -108,6 +148,7 @@ export function tick(m, now, rand) {
   }
   if (m.phase === 'play') {
     const a = m.players[0], b = m.players[1];
+    if (m.rush) { finish(m, m.score > 0 ? 0 : -1, 'time'); return true; }
     finish(m, a.solved ? 0 : b.solved ? 1 : -1, a.solved || b.solved ? 'only' : 'time');
     return true;
   }
@@ -125,7 +166,7 @@ export function view(m, who, now) {
   const me = m.players[who], other = m.players[1 - who], end = m.phase === 'end';
   const result = m.winner === -1 ? 'draw' : m.winner === who ? 'win' : 'lose';
   return {
-    mode: m.mode, solo: m.solo, phase: m.phase, left: Math.max(0, m.until - now), limit: limit(m, who),
+    mode: m.mode, hard: m.hard, tries: m.tries, rush: m.rush, score: m.score, last: m.last, solo: m.solo, phase: m.phase, left: Math.max(0, m.until - now), limit: limit(m, who),
     picked: other.secret !== '', otherPicked: me.secret !== '', solved: me.solved, otherSolved: other.solved,
     rows: me.rows.slice(), otherRows: other.rows.map((r) => ({ word: end ? r.word : '', marks: r.marks })),
     result: end ? result : '', reason: m.reason, again: me.again, otherAgain: other.again,

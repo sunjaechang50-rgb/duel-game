@@ -43,3 +43,19 @@ for (const n of [4, 5, 6]) {
 writeFileSync('src/worddata.js', '// tools/words.mjs가 만든 파일. 원본: SCOWL, ENABLE (WORDS-LICENSE.txt)\nexport const WORDS = ' + JSON.stringify(out) + ';\n');
 writeFileSync('roblox/CloudyWords.luau', '-- tools/words.mjs가 만든 파일. 원본: SCOWL, ENABLE (WORDS-LICENSE.txt)\nreturn {\n' + [4, 5, 6].map((n) => `\t[${n}] = { A = "${out[n].A}", B = "${out[n].B}", C = "${out[n].C}" },`).join('\n') + '\n}\n');
 writeFileSync('data/words.json', JSON.stringify(lists));
+
+// 테마와 이벤트: 4~6글자이고 사전에 있는 단어만 남긴다. 순서는 섞되 늘 같다.
+const T = await import('../data/themes.mjs');
+let seed = 20261230; const rnd = (n) => (seed = seed * 48271 % 2147483647) % n;
+const cut = (g, mix) => {
+  const ok = [...new Set(g.words)].filter((x) => x.length >= 4 && x.length <= 6 && lists[x.length].allowed.includes(x) && clean(x));
+  if (mix ? ok.length < 52 : ok.length !== 10) throw new Error('단어 수가 맞지 않음 ' + g.name + ok.length);
+  if (mix) for (let i = ok.length - 1; i > 0; i--) { const j = rnd(i + 1); [ok[i], ok[j]] = [ok[j], ok[i]]; }
+  return { name: g.name, en: g.en, words: ok };
+};
+const data = { THEMES: T.THEMES.map((g) => cut(g, true)), WEEKLY: T.WEEKLY.map((g) => cut(g)), MONTHLY: T.MONTHLY.map((g) => cut(g)), SKINS: T.SKINS.map((s) => ({ season: [], ...s })) };
+console.log('테마 단어 수', data.THEMES.map((t) => t.words.length).join(' '));
+const lua = (v) => Array.isArray(v) ? `{ ${v.map(lua).join(', ')} }` : typeof v === 'object' ? `{ ${Object.entries(v).map(([k, x]) => `${k} = ${lua(x)}`).join(', ')} }` : JSON.stringify(v);
+const NOTE = 'tools/words.mjs가 만든 파일. 고칠 때는 data/themes.mjs를 고친다.\n';
+writeFileSync('src/themedata.js', '// ' + NOTE + Object.entries(data).map(([k, v]) => `export const ${k} = ${JSON.stringify(v)};\n`).join(''));
+writeFileSync('roblox/CloudyThemes.luau', '-- ' + NOTE + 'return {\n' + Object.entries(data).map(([k, v]) => `\t${k} = {\n${v.map((x) => '\t\t' + lua(x) + ',\n').join('')}\t},\n`).join('') + '}\n');
